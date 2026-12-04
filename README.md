@@ -30,7 +30,7 @@ Tip: play the **Test tone** in the record window and set the deck's recording le
 1. **Start a project** for your tape set: give it a name and a folder.
 2. **Import the music**: files or a whole folder. For a CUE sheet or a FLAC album with an embedded cue, choose the tracks you want.
 3. **Add cassettes** (C46, C60, C90, C100 or C110). digi2tape fills side A and side B in order; if the music does not fit, it suggests how many more cassettes to add.
-4. **Arrange** the sides: drag tracks, rename them, lock a finished side, switch on **Loudness** so all tracks sound equally loud.
+4. **Arrange** the sides: drag tracks, rename them, lock a finished side; **Loudness** (on in new projects) makes all tracks sound equally loud.
 5. **Record**: open a side, choose the output to the deck, press REC on the deck, then **Start** (or switch on the countdown and press REC while it runs), and wait. digi2tape plays the lead-in silence, the tracks with gaps between them and stops at the end of the side.
 
 ## What digi2tape does for you
@@ -80,7 +80,7 @@ Tip: play the **Test tone** in the record window and set the deck's recording le
 
 ### Loudness
 
-* **Loudness…** switches normalization on and sets the target from −23 to −9 LUFS (−18 by default).
+* **Loudness…** switches normalization on or off (**Even out the loudness of all tracks**, on in new projects; saved in the project) and sets the target from −23 to −9 LUFS (−18 by default).
 * Each track gets its own gain so that its loudness reaches the target; the gain is lowered when the track's peak would go above −1 dBFS (marked in the table and on the board).
 * The table shows the measured loudness, peak and gain of each track and updates as you move the slider. The tracks themselves are not changed; the gain is applied while playing.
 
@@ -112,12 +112,12 @@ Built with Go and [Wails v2](https://wails.io) (Svelte + TypeScript UI). Targets
 * **Layout**: a side holds lead-in + tracks + gaps between them; the spare tape at the end must stay free. Redistribution keeps the track order across unlocked sides and fills each side before the next one; with balancing on, it splits each cassette evenly between A and B.
 * **Loudness**: gain = target − track loudness, limited so the peak stays at or below −1 dBFS; silent tracks get no gain.
 * **Playback**: the side is rendered on the fly in 44.1 kHz/16-bit stereo to the chosen output, with the monitor fed the same signal. Sleep is prevented while playing (`caffeinate` on macOS, the system's execution state on Windows, `systemd-inhibit` on Linux).
-* **Limits**: project name up to 200 characters, cassette label up to 100 characters, undo up to 200 steps.
+* **Limits**: project name up to 200 characters, track title and artist up to 200 characters each, cassette label up to 100 characters, undo up to 200 steps.
 
 ### Data
 
 * Settings and local data: `~/.digi2tape/` (`settings.json`, `recent-projects.json`; on Windows also `webview/`).
-* `settings.json` stores `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (percent), the window size and position, `outputDeviceName`, `monitorDeviceName`, `defaultTape` and the folders the pickers open in.
+* `settings.json` stores `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (percent), the window size and position, `outputDeviceName`, `monitorDeviceName`, `previewDeviceName`, `countdownOn`, `countdownSec`, `defaultTape` and the folders the pickers open in.
 * A project is a directory with `digi2tape.json` (schema v1) and a `tracks/` folder with one WAV file per track. The descriptor holds the name, timing, loudness settings, the tracks with their source, duration and measured loudness, and the cassettes with their sides, lock and recorded date.
 * Imported tracks wait in the project's hidden `.staging` folder until **Save** moves them into `tracks/`; **Discard changes** drops them. Tracks removed from the project are deleted from `tracks/` on Save.
 * Limitation: the File menu is native on macOS; on Windows and Linux it appears in the window menu bar, and the same actions are available as buttons in the project header.
@@ -150,6 +150,7 @@ Automated tests cover the tape arithmetic, the layout, the project and its undo 
 | Import files (mp3, wav, flac, ogg), a folder with albums, a cue + audio, a FLAC with an embedded cue: picker, progress, cancel | required | smoke test |
 | Layout: tracks fill each side before the next (A/B balanced when switched on), overflow banner and **Add N × type**, too-long track, locked side kept | required | smoke test |
 | Drag and drop between sides and Unassigned, **⋯** menu, rename, remove; Undo/Redo of each | required | smoke test |
+| Player: play, pause, seek, ⏮/⏭; **Listen on** switch keeps the track playing; locking, moving and renaming keep it playing; removing the track stops it | required | smoke test |
 | Save, Discard changes, Save As, quit with unsaved changes; tracks moved from `.staging` to `tracks/` | required | smoke test |
 | Loudness: tracks of very different levels sound equal on the deck; capped tracks marked | required | smoke test |
 | Test tone and a full C60 side recorded to a real deck: lead-in, gaps, end of side, no dropouts | required | smoke test |
@@ -194,7 +195,7 @@ digi2tape — «брат» [tape2digi](https://github.com/afrunt/tape2digi), я�
 1. **Створіть проєкт** для своїх касет: дайте йому назву й теку.
 2. **Імпортуйте музику**: файли або цілу теку. Для CUE або FLAC-альбому з вбудованим cue оберіть потрібні треки.
 3. **Додайте касети** (C46, C60, C90, C100 або C110). digi2tape заповнює сторони A і B по порядку; якщо музика не вміщається, програма підкаже, скільки касет додати.
-4. **Упорядкуйте** сторони: перетягуйте треки, перейменовуйте їх, закріпіть готову сторону, увімкніть **Гучність**, щоб усі треки звучали однаково гучно.
+4. **Упорядкуйте** сторони: перетягуйте треки, перейменовуйте їх, закріпіть готову сторону; **Гучність** (увімкнена в нових проєктах) робить усі треки однаково гучними.
 5. **Записуйте**: відкрийте сторону, оберіть вихід на дек, натисніть REC на деці, потім **Почати** (або увімкніть відлік і натисніть REC під час нього) й чекайте. digi2tape відтворює тишу на початку, треки з паузами між ними і зупиняється в кінці сторони.
 
 ## Що digi2tape робить для вас
@@ -244,7 +245,7 @@ digi2tape — «брат» [tape2digi](https://github.com/afrunt/tape2digi), я�
 
 ### Гучність
 
-* **Гучність…** вмикає нормалізацію й задає ціль від −23 до −9 LUFS (типово −18).
+* **Гучність…** вмикає чи вимикає нормалізацію (**Вирівняти гучність усіх треків**, увімкнена в нових проєктах; зберігається в проєкті) і задає ціль від −23 до −9 LUFS (типово −18).
 * Кожен трек отримує власне підсилення, щоб його гучність досягла цілі; підсилення зменшується, якщо пік треку перевищив би −1 dBFS (позначається в таблиці й на дошці).
 * Таблиця показує виміряну гучність, пік і підсилення кожного треку та оновлюється під час руху повзунка. Самі треки не змінюються; підсилення застосовується під час відтворення.
 
@@ -276,12 +277,12 @@ digi2tape — «брат» [tape2digi](https://github.com/afrunt/tape2digi), я�
 * **Розміщення**: сторона вміщує тишу на початку + треки + паузи між ними; запас стрічки в кінці має лишатися вільним. Перерозподіл зберігає порядок треків на незакріплених сторонах і заповнює кожну сторону перед наступною; з увімкненим врівноваженням ділить кожну касету порівну між A і B.
 * **Гучність**: підсилення = ціль − гучність треку, обмежене так, щоб пік не перевищував −1 dBFS; тихі треки підсилення не отримують.
 * **Відтворення**: сторона формується на льоту в 44,1 кГц / 16 біт стерео на обраний вихід, монітор отримує той самий сигнал. Під час відтворення сон заборонено (`caffeinate` у macOS, стан виконання системи у Windows, `systemd-inhibit` у Linux).
-* **Обмеження**: назва проєкту до 200 символів, назва касети до 100 символів, до 200 кроків скасування.
+* **Обмеження**: назва проєкту до 200 символів, назва треку та виконавець до 200 символів (кожне поле), назва касети до 100 символів, до 200 кроків скасування.
 
 ### Дані
 
 * Налаштування й локальні дані: `~/.digi2tape/` (`settings.json`, `recent-projects.json`; у Windows також `webview/`).
-* `settings.json` зберігає `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (відсотки), розмір і положення вікна, `outputDeviceName`, `monitorDeviceName`, `defaultTape` та теки, у яких відкриваються діалоги вибору.
+* `settings.json` зберігає `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (відсотки), розмір і положення вікна, `outputDeviceName`, `monitorDeviceName`, `previewDeviceName`, `countdownOn`, `countdownSec`, `defaultTape` та теки, у яких відкриваються діалоги вибору.
 * Проєкт — це тека з `digi2tape.json` (схема v1) і підтекою `tracks/` з одним WAV-файлом на трек. Дескриптор містить назву, таймінг, налаштування гучності, треки з джерелом, тривалістю й виміряною гучністю та касети зі сторонами, закріпленням і датою запису.
 * Імпортовані треки чекають у прихованій теці проєкту `.staging`, доки **Зберегти** не перенесе їх у `tracks/`; **Скасувати зміни** їх відкидає. Треки, прибрані з проєкту, видаляються з `tracks/` під час збереження.
 * Обмеження: меню File у macOS нативне; у Windows і Linux воно в рядку меню вікна, а ті самі дії доступні кнопками в заголовку проєкту.
@@ -314,6 +315,7 @@ make clean
 | Імпорт файлів (mp3, wav, flac, ogg), теки з альбомами, cue + аудіо, FLAC з вбудованим cue: список, поступ, скасування | обов'язково | швидка перевірка |
 | Розміщення: треки заповнюють кожну сторону перед наступною (A/B врівноважено, якщо увімкнено), банер переповнення і **Додати N × тип**, задовгий трек, закріплена сторона зберігається | обов'язково | швидка перевірка |
 | Перетягування між сторонами й нерозподіленими, меню **⋯**, перейменування, видалення; скасування й повтор кожної дії | обов'язково | швидка перевірка |
+| Плеєр: відтворення, пауза, перемотування, ⏮/⏭; зміна **Слухати на** не зупиняє трек; закріплення, переміщення й перейменування не зупиняють трек; видалення треку зупиняє його | обов'язково | швидка перевірка |
 | Зберегти, Скасувати зміни, Зберегти як, вихід із незбереженими змінами; треки переносяться з `.staging` у `tracks/` | обов'язково | швидка перевірка |
 | Гучність: треки з дуже різним рівнем звучать на деці однаково; обмежені треки позначено | обов'язково | швидка перевірка |
 | Тестовий тон і повна сторона C60 на справжню деку: тиша на початку, паузи, кінець сторони, без пропусків | обов'язково | швидка перевірка |
