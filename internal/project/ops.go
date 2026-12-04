@@ -107,6 +107,8 @@ func (l *Layout) SetCassetteLabel(id, label string) error {
 
 // MoveTrack moves a track to index in the target list (cassetteID "" means
 // unassigned). An index outside the list appends. Locked sides refuse moves.
+// Moving from a side to Unassigned sets the track aside; moving to a side
+// clears that mark; moving within Unassigned keeps it.
 func (l *Layout) MoveTrack(trackID string, to Location) error {
 	from, ok := l.Find(trackID)
 	if !ok {
@@ -132,7 +134,28 @@ func (l *Layout) MoveTrack(trackID string, to Location) error {
 		idx = len(*dst)
 	}
 	*dst = slices.Insert(*dst, idx, trackID)
+	if t := l.Track(trackID); t != nil {
+		switch {
+		case to.CassetteID != "":
+			t.Aside = false
+		case from.CassetteID != "":
+			t.Aside = true
+		}
+	}
 	return nil
+}
+
+// UnassignTrack takes a track off its side and sets it aside at the end of
+// Unassigned.
+func (l *Layout) UnassignTrack(trackID string) error {
+	from, ok := l.Find(trackID)
+	if !ok {
+		return i18n.New("project.unknownTrack")
+	}
+	if from.CassetteID == "" {
+		return i18n.New("project.notOnSide")
+	}
+	return l.MoveTrack(trackID, Location{Index: -1})
 }
 
 // RemoveTrack deletes a track from the project.

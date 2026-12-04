@@ -210,6 +210,10 @@ export function TapeTypes() {
   return window['go']['main']['App']['TapeTypes']();
 }
 
+export function UnassignTrack(arg1) {
+  return window['go']['main']['App']['UnassignTrack'](arg1);
+}
+
 export function Undo() {
   return window['go']['main']['App']['Undo']();
 }

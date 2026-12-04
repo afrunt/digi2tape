@@ -388,6 +388,7 @@ func TestLockedSideRefusesMoves(t *testing.T) {
 	for _, fn := range []func(l *Layout) error{
 		func(l *Layout) error { return l.MoveTrack(a, Location{}) },
 		func(l *Layout) error { return l.RemoveTrack(a) },
+		func(l *Layout) error { return l.UnassignTrack(a) },
 	} {
 		before := mustJSON(p.Layout())
 		if err := p.Edit(fn); err == nil || mustJSON(p.Layout()) != before {
@@ -442,5 +443,38 @@ func TestBalanceSidesPersisted(t *testing.T) {
 	_ = os.WriteFile(path, b, 0o644)
 	if r, err := Open(p.Dir()); err != nil || r.Layout().BalanceSides {
 		t.Fatalf("old descriptor: err %v", err)
+	}
+}
+
+func TestUnassignTrackSetsAside(t *testing.T) {
+	p := newProject(t)
+	a := importTrack(t, p, "a", 1000)
+	var cid string
+	_ = p.Edit(func(l *Layout) (err error) {
+		cid, _ = l.AddCassette(tape.C60, "")
+		return l.MoveTrack(a, Location{CassetteID: cid, Side: "A"})
+	})
+	if err := p.Edit(func(l *Layout) error { return l.UnassignTrack(a) }); err != nil {
+		t.Fatal(err)
+	}
+	l := p.Layout()
+	if !slices.Equal(l.Unassigned, []string{a}) || !l.Track(a).Aside {
+		t.Fatalf("not set aside: %v %+v", l.Unassigned, l.Track(a))
+	}
+	if err := p.Edit(func(l *Layout) error { return l.UnassignTrack(a) }); err == nil {
+		t.Fatal("unassigned a track that is not on a side")
+	}
+	if err := p.Edit(func(l *Layout) error { return l.MoveTrack(a, Location{Index: 0}) }); err != nil || !p.Layout().Track(a).Aside {
+		t.Fatal("reorder within Unassigned cleared the mark")
+	}
+	if err := p.Undo(); err != nil || !p.Layout().Track(a).Aside {
+		t.Fatal("undo of the reorder")
+	}
+	if err := p.Undo(); err != nil || p.Layout().Track(a).Aside || len(p.Layout().Unassigned) != 0 {
+		t.Fatal("undo did not put the track back on its side")
+	}
+	_ = p.Redo()
+	if err := p.Edit(func(l *Layout) error { return l.MoveTrack(a, Location{CassetteID: cid, Side: "B"}) }); err != nil || p.Layout().Track(a).Aside {
+		t.Fatal("move to a side kept the mark")
 	}
 }

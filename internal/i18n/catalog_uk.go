@@ -37,6 +37,7 @@ var uk = map[string]string{
 	"project.newerVersion":           "проєкт створено новішою версією digi2tape",
 	"project.sameFolder":             "оберіть іншу теку для копії проєкту",
 	"project.unknownTrack":           "невідомий трек",
+	"project.notOnSide":              "трек не на стороні касети",
 	"project.unknownCassette":        "невідома касета",
 	"project.unknownSide":            "невідома сторона %q",
 	"project.badTapeType":            "непідтримуваний тип касети %q",

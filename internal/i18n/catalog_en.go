@@ -37,6 +37,7 @@ var en = map[string]string{
 	"project.newerVersion":           "the project was created by a newer version of digi2tape",
 	"project.sameFolder":             "choose a different folder for the project copy",
 	"project.unknownTrack":           "unknown track",
+	"project.notOnSide":              "the track is not on a cassette side",
 	"project.unknownCassette":        "unknown cassette",
 	"project.unknownSide":            "unknown side %q",
 	"project.badTapeType":            "unsupported cassette type %q",

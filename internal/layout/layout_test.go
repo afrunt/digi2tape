@@ -192,3 +192,21 @@ func TestApplyHonorsBalanceSides(t *testing.T) {
 		t.Fatalf("balanced: side A %v", a)
 	}
 }
+
+func TestApplyLeavesAsideTracks(t *testing.T) {
+	l := project.DefaultLayout()
+	for i := range 4 {
+		l.Tracks = append(l.Tracks, project.Track{ID: fmt.Sprintf("t%d", i+1), DurationMs: 20 * min, Aside: i == 1 || i == 3})
+	}
+	l.Unassigned = []string{"t1", "t2", "t3", "t4"}
+	_, _ = l.AddCassette(tape.C60, "")
+	Apply(&l)
+	c := l.Cassettes[0]
+	if !reflect.DeepEqual(c.Sides.A.TrackIDs, []string{"t1"}) || !reflect.DeepEqual(c.Sides.B.TrackIDs, []string{"t3"}) ||
+		!reflect.DeepEqual(l.Unassigned, []string{"t2", "t4"}) {
+		t.Fatalf("%+v %v", c.Sides, l.Unassigned)
+	}
+	if n, _, _ := SuggestFor(l, tape.C60); n != 0 || len(Pending(l)) != 0 {
+		t.Fatalf("set-aside tracks counted: %d %v", n, Pending(l))
+	}
+}

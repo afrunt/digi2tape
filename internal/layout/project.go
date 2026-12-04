@@ -14,8 +14,9 @@ func durations(l *project.Layout) map[string]int64 {
 }
 
 // Apply redistributes a project layout in place: the tracks of all unlocked
-// sides in board order, then the unassigned ones, fill the unlocked sides;
-// whatever does not fit becomes unassigned. It returns the too-long tracks.
+// sides in board order, then the unassigned ones not set aside, fill the
+// unlocked sides; whatever does not fit becomes unassigned after the
+// set-aside tracks. It returns the too-long tracks.
 func Apply(l *project.Layout) []string {
 	in := Input{Dur: durations(l), Timing: l.Timing, Balance: l.BalanceSides}
 	for _, c := range l.Cassettes {
@@ -28,7 +29,14 @@ func Apply(l *project.Layout) []string {
 		}
 		in.Cassettes = append(in.Cassettes, lc)
 	}
-	in.Order = append(in.Order, l.Unassigned...)
+	var aside []string
+	for _, id := range l.Unassigned {
+		if t := l.Track(id); t != nil && t.Aside {
+			aside = append(aside, id)
+		} else {
+			in.Order = append(in.Order, id)
+		}
+	}
 	out := Distribute(in)
 	for i := range l.Cassettes {
 		for si, key := range []string{"A", "B"} {
@@ -38,7 +46,7 @@ func Apply(l *project.Layout) []string {
 			}
 		}
 	}
-	l.Unassigned = append([]string{}, out.Leftover...)
+	l.Unassigned = append(append([]string{}, aside...), out.Leftover...)
 	return out.TooLong
 }
 
@@ -54,7 +62,19 @@ func TooLongIDs(l project.Layout) map[string]bool {
 	return out
 }
 
-// SuggestFor suggests cassettes of type t for the unassigned tracks.
+// SuggestFor suggests cassettes of type t for the unassigned tracks that are
+// not set aside.
 func SuggestFor(l project.Layout, t tape.Type) (count int, ok bool, minType tape.Type) {
-	return Suggest(l.Unassigned, durations(&l), t, l.Timing)
+	return Suggest(Pending(l), durations(&l), t, l.Timing)
+}
+
+// Pending lists the unassigned tracks waiting for a place: those not set aside.
+func Pending(l project.Layout) []string {
+	var out []string
+	for _, id := range l.Unassigned {
+		if t := l.Track(id); t != nil && !t.Aside {
+			out = append(out, id)
+		}
+	}
+	return out
 }

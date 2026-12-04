@@ -77,6 +77,9 @@ type Track struct {
 	DurationMs int64    `json:"durationMs"`
 	Source     Source   `json:"source"`
 	Loudness   Loudness `json:"loudness"`
+	// Aside marks a track the user took off a side: automatic layout leaves
+	// it in Unassigned until it is moved to a side again.
+	Aside bool `json:"aside,omitempty"`
 }
 
 // Side lists the tracks of one cassette side in play order.

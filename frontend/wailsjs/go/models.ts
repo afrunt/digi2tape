@@ -172,6 +172,7 @@ export namespace main {
 	    source: any;
 	    // Go type: project
 	    loudness: any;
+	    aside?: boolean;
 	    missing: boolean;
 	    tooLong: boolean;
 	    gainDb: number;
@@ -191,6 +192,7 @@ export namespace main {
 	        this.durationMs = source["durationMs"];
 	        this.source = this.convertValues(source["source"], null);
 	        this.loudness = this.convertValues(source["loudness"], null);
+	        this.aside = source["aside"];
 	        this.missing = source["missing"];
 	        this.tooLong = source["tooLong"];
 	        this.gainDb = source["gainDb"];

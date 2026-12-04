@@ -126,7 +126,7 @@ func (a *App) suggest(l project.Layout, t tape.Type) Suggestion {
 	}
 	s := Suggestion{Type: t}
 	tm := l.Timing.Normalize()
-	for _, id := range l.Unassigned {
+	for _, id := range layout.Pending(l) {
 		if tr := l.Track(id); tr != nil && !layout.TooLong(tr.DurationMs, tm) {
 			s.Tracks++
 			s.Ms += tr.DurationMs
@@ -195,6 +195,11 @@ func (a *App) SetCassetteLabel(id, label string) (ProjectView, error) {
 // MoveTrack moves a track to a side position (empty cassetteID: unassigned).
 func (a *App) MoveTrack(trackID string, to project.Location) (ProjectView, error) {
 	return a.edit(func(l *project.Layout) error { return l.MoveTrack(trackID, to) })
+}
+
+// UnassignTrack takes a track off its side and sets it aside in Unassigned.
+func (a *App) UnassignTrack(trackID string) (ProjectView, error) {
+	return a.edit(func(l *project.Layout) error { return l.UnassignTrack(trackID) })
 }
 
 // RemoveTrack deletes a track from the project.

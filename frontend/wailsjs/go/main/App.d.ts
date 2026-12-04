@@ -111,4 +111,6 @@ export function SuggestCassettes(arg1:tape.Type):Promise<main.Suggestion>;
 
 export function TapeTypes():Promise<Array<main.TapeInfo>>;
 
+export function UnassignTrack(arg1:string):Promise<main.ProjectView>;
+
 export function Undo():Promise<main.ProjectView>;

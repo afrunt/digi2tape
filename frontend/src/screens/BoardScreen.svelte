@@ -18,6 +18,7 @@
     Redo,
     RemoveCassette,
     RemoveTrack,
+    UnassignTrack,
     SaveProject,
     ScanSources,
     SetCassetteLabel,
@@ -584,6 +585,7 @@
         {/if}
       </span>
       {#if tr.missing}<span class="badge danger" title={t('board.missingTitle')}>{t('board.missing')}</span>{/if}
+      {#if !cassetteId && tr.aside}<span class="badge" title={t('board.asideTitle')}>{t('board.aside')}</span>{/if}
       {#if tr.tooLong}<span class="badge danger" title={t('board.tooLongTitle')}>{t('board.tooLong')}</span>{/if}
       {#if p.normalize.enabled}<span class="gain muted" class:capped={tr.capped} title={tr.capped ? t('norm.cappedTitle') : t('norm.gain')}>{formatGain(tr.gainDb)}</span>{/if}
       <span class="dur">{formatDuration(tr.durationMs)}</span>
@@ -600,7 +602,11 @@
           {/each}
         {/each}
       </select>
-      <button class="icon" aria-label={t('board.removeTrack')} title={t('board.removeTrack')} disabled={blocked || locked} onclick={() => removeTrack(id)}>✕</button>
+      {#if cassetteId}
+        <button class="icon" aria-label={t('board.removeFromSide')} title={t('board.removeFromSide')} disabled={blocked || locked} onclick={() => apply(UnassignTrack(id))}>✕</button>
+      {:else}
+        <button class="icon" aria-label={t('board.removeTrack')} title={t('board.removeTrack')} disabled={blocked} onclick={() => removeTrack(id)}>✕</button>
+      {/if}
     </li>
   {/if}
 {/snippet}
