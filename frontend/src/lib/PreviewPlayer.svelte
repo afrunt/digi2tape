@@ -3,7 +3,7 @@
   import { t } from './i18n.svelte'
   import { GetSettings, PauseSide, PlaybackDevices, ResumeSide, SeekSide, SetPreviewDevice, SideState } from '../../wailsjs/go/main/App'
   import { audio, main } from '../../wailsjs/go/models'
-  import { SIDES, errText, formatClock, previewTrack, stopPreview, ui } from './store.svelte'
+  import { SIDES, errText, formatClock, hooks, previewTrack, stopPreview, ui } from './store.svelte'
 
   let devices: audio.Device[] = $state([])
   let previewDev = $state('')
@@ -33,10 +33,14 @@
   const prevId = $derived(neighbour(-1))
   const nextId = $derived(neighbour(1))
 
-  function neighbour(dir: 1 | -1): string {
+  // neighbour finds the next playable track in board order; within keeps the
+  // walk inside the current track's group (cassettes or Unassigned).
+  function neighbour(dir: 1 | -1, within = false): string {
     const i = order.indexOf(current)
     if (i < 0) return ''
-    for (let j = i + dir; j >= 0 && j < order.length; j += dir) {
+    const onTape = order.length - p.unassigned.length
+    const [lo, hi] = !within ? [0, order.length] : i < onTape ? [0, onTape] : [onTape, order.length]
+    for (let j = i + dir; j >= lo && j < hi; j += dir) {
       const x = p.tracks[order[j]]
       if (x && !x.missing) return order[j]
     }
@@ -52,7 +56,22 @@
     return ''
   })
 
-  onMount(async () => {
+  // A finished track starts the next one of its group; the end of the
+  // cassettes or of Unassigned stops playback.
+  function advance() {
+    if (blocked || ui.preview) return
+    void go(neighbour(1, true))
+  }
+
+  onMount(() => {
+    hooks.previewFinished = advance
+    void loadDevices()
+    return () => {
+      if (hooks.previewFinished === advance) hooks.previewFinished = null
+    }
+  })
+
+  async function loadDevices() {
     try {
       const [ds, s] = await Promise.all([PlaybackDevices(), GetSettings()])
       devices = ds
@@ -60,7 +79,7 @@
     } catch (e) {
       ui.error = errText(e)
     }
-  })
+  }
 
   async function poll() {
     try {

@@ -130,6 +130,8 @@ export const uk: Record<MessageKey, string> = {
   'board.trackTitle': 'Назва',
   'board.type': 'Тип',
   'board.unassigned': 'Нерозподілені',
+  'board.collapseUnassigned': 'Згорнути',
+  'board.expandUnassigned': 'Розгорнути',
   'board.unsavedText': 'Зберегти зміни перед виходом із проєкту?',
   'board.unsavedTitle': 'Незбережені зміни',
   'board.untitled': 'Без назви',

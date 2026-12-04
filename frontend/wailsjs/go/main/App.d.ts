@@ -103,6 +103,8 @@ export function SetTiming(arg1:tape.Timing,arg2:boolean):Promise<main.ProjectVie
 
 export function SetTrackMeta(arg1:string,arg2:string,arg3:string):Promise<main.ProjectView>;
 
+export function SetUnassignedCollapsed(arg1:boolean):Promise<void>;
+
 export function SideState():Promise<main.SideState>;
 
 export function StopSide():Promise<void>;

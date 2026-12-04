@@ -226,6 +226,11 @@ func (a *App) SetCountdown(on bool, seconds int) error {
 	return a.updateSettings(func(s *settings.Settings) { s.CountdownOn, s.CountdownSec = on, seconds })
 }
 
+// SetUnassignedCollapsed remembers whether the Unassigned panel is folded.
+func (a *App) SetUnassignedCollapsed(on bool) error {
+	return a.updateSettings(func(s *settings.Settings) { s.UnassignedCollapsed = on })
+}
+
 // TapeTypes lists the cassette types with their side length.
 func (a *App) TapeTypes() []TapeInfo {
 	var out []TapeInfo

@@ -26,7 +26,7 @@ func TestLoadMissingAndCorruptFallBackToDefaults(t *testing.T) {
 func TestSaveLoadRoundTripAndNormalize(t *testing.T) {
 	dir := appdata.Dir{Path: filepath.Join(t.TempDir(), ".digi2tape")}
 	st := NewStore(dir)
-	in := Settings{OutputDeviceName: "USB Audio", MonitorDeviceName: "Headphones", PreviewDeviceName: "Speakers", Language: "uk", Theme: "light", FontScale: 120, DefaultTape: tape.C60, LastImportDir: "/m", CountdownOn: true, CountdownSec: 12}
+	in := Settings{OutputDeviceName: "USB Audio", MonitorDeviceName: "Headphones", PreviewDeviceName: "Speakers", Language: "uk", Theme: "light", FontScale: 120, DefaultTape: tape.C60, LastImportDir: "/m", CountdownOn: true, CountdownSec: 12, UnassignedCollapsed: true}
 	if err := st.Save(in); err != nil {
 		t.Fatal(err)
 	}

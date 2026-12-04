@@ -60,6 +60,8 @@ export const ui = $state({
   warning: '',
   // One-time messages shown as dismissable banners on the board.
   notices: [] as string[],
+  // The Unassigned panel is folded to a strip (saved in the settings).
+  unassignedCollapsed: false,
 })
 
 export const SIDES = ['A', 'B'] as const
@@ -85,6 +87,7 @@ export function wireEvents() {
     if (e.kind === 'preview') {
       ui.preview = ''
       if (e.error) ui.error = e.error
+      else if (e.finished) hooks.previewFinished?.()
     }
     ui.sideEnd = e
   })
@@ -141,7 +144,9 @@ export const hooks: {
   importFolder: (() => void) | null
   undo: (() => void) | null
   redo: (() => void) | null
-} = { newProject: null, openProject: null, save: null, close: null, importFiles: null, importFolder: null, undo: null, redo: null }
+  // Called when a preview plays to its end.
+  previewFinished: (() => void) | null
+} = { newProject: null, openProject: null, save: null, close: null, importFiles: null, importFolder: null, undo: null, redo: null, previewFinished: null }
 
 const typedInputs = new Set(['text', 'search', 'number', 'email', 'url', 'tel', 'password'])
 

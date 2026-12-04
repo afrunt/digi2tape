@@ -27,6 +27,7 @@
     SetSideLocked,
     SetTiming,
     SetTrackMeta,
+    SetUnassignedCollapsed,
     SideState,
     SuggestCassettes,
     TapeTypes,
@@ -352,6 +353,11 @@
     if (!dropAt || dropAt.cassetteId !== cassetteId || dropAt.side !== side) dropAt = { cassetteId, side, index: listOf(cassetteId, side).length }
   }
 
+  function toggleUnassigned() {
+    ui.unassignedCollapsed = !ui.unassignedCollapsed
+    SetUnassignedCollapsed(ui.unassignedCollapsed).catch((e) => (ui.error = errText(e)))
+  }
+
   async function drop(ev: DragEvent) {
     ev.preventDefault()
     const id = dragId || ev.dataTransfer?.getData('text/plain') || ''
@@ -612,16 +618,34 @@
 {/snippet}
 
 <div class="board">
-  <section class="island unassigned" ondragover={(e) => overList(e, '', '')} ondrop={drop} aria-label={t('board.unassigned')}>
-    <h2>{t('board.unassigned')} <span class="muted small">({p.unassigned.length})</span></h2>
-    {#if p.unassigned.length === 0}
-      <p class="muted small">{allTracks === 0 ? t('board.emptyProject') : t('board.allAssigned')}</p>
+  <section
+    class="island unassigned"
+    class:collapsed={ui.unassignedCollapsed}
+    class:drop-target={ui.unassignedCollapsed && !!dragId && dropAt?.cassetteId === ''}
+    ondragover={(e) => overList(e, '', '')}
+    ondrop={drop}
+    aria-label={t('board.unassigned')}
+  >
+    {#if ui.unassignedCollapsed}
+      <button class="strip" aria-expanded="false" aria-label={t('board.expandUnassigned')} title={t('board.expandUnassigned')} onclick={toggleUnassigned}>
+        <span aria-hidden="true">▸</span>
+        <span class="vtitle">{t('board.unassigned')}</span>
+        <span class="count" class:has={p.unassigned.length > 0}>{p.unassigned.length}</span>
+      </button>
+    {:else}
+      <div class="row uhead">
+        <h2>{t('board.unassigned')} <span class="muted small">({p.unassigned.length})</span></h2>
+        <button class="icon" aria-expanded="true" aria-label={t('board.collapseUnassigned')} title={t('board.collapseUnassigned')} onclick={toggleUnassigned}>◂</button>
+      </div>
+      {#if p.unassigned.length === 0}
+        <p class="muted small">{allTracks === 0 ? t('board.emptyProject') : t('board.allAssigned')}</p>
+      {/if}
+      <ol class="tracks" class:drop-end={dropAt && dropAt.cassetteId === '' && dropAt.index === p.unassigned.length}>
+        {#each p.unassigned as id, i (id)}
+          {@render trackRow(id, i, '', '', false)}
+        {/each}
+      </ol>
     {/if}
-    <ol class="tracks" class:drop-end={dropAt && dropAt.cassetteId === '' && dropAt.index === p.unassigned.length}>
-      {#each p.unassigned as id, i (id)}
-        {@render trackRow(id, i, '', '', false)}
-      {/each}
-    </ol>
   </section>
 
   <div class="cassettes">
@@ -771,6 +795,52 @@
     min-width: 220px;
     max-width: 360px;
     overflow-y: auto;
+  }
+  .unassigned.collapsed {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .unassigned.drop-target {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .uhead {
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .strip {
+    height: 100%;
+    width: 36px;
+    padding: 10px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: none;
+    border-radius: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  .strip:hover {
+    background: var(--control-hover-bg);
+  }
+  .vtitle {
+    writing-mode: vertical-rl;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .count {
+    font-size: 0.85em;
+    opacity: 0.7;
+  }
+  .count.has {
+    opacity: 1;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-radius: 999px;
+    padding: 1px 6px;
   }
   .cassettes {
     flex: 1;

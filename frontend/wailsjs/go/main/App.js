@@ -194,6 +194,10 @@ export function SetTrackMeta(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetTrackMeta'](arg1, arg2, arg3);
 }
 
+export function SetUnassignedCollapsed(arg1) {
+  return window['go']['main']['App']['SetUnassignedCollapsed'](arg1);
+}
+
 export function SideState() {
   return window['go']['main']['App']['SideState']();
 }

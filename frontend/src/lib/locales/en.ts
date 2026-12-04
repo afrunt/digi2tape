@@ -128,6 +128,8 @@ export const en = {
   'board.trackTitle': 'Title',
   'board.type': 'Type',
   'board.unassigned': 'Unassigned',
+  'board.collapseUnassigned': 'Collapse',
+  'board.expandUnassigned': 'Expand',
   'board.unsavedText': 'Save the changes before leaving the project?',
   'board.unsavedTitle': 'Unsaved changes',
   'board.untitled': 'Untitled',

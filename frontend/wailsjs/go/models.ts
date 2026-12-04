@@ -565,6 +565,7 @@ export namespace settings {
 	    defaultTape: string;
 	    countdownOn: boolean;
 	    countdownSec: number;
+	    unassignedCollapsed?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -584,6 +585,7 @@ export namespace settings {
 	        this.defaultTape = source["defaultTape"];
 	        this.countdownOn = source["countdownOn"];
 	        this.countdownSec = source["countdownSec"];
+	        this.unassignedCollapsed = source["unassignedCollapsed"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -20,6 +20,7 @@
         applyLanguage(normalizeLanguage(s.language))
         applyTheme(normalizeTheme(s.theme))
         applyFontScale(normalizeFontScale(s.fontScale))
+        ui.unassignedCollapsed = !!s.unassignedCollapsed
       })
       .catch(() => {})
     // Never auto-open: a project is only active if one was opened this session.

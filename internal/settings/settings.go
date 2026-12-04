@@ -52,6 +52,8 @@ type Settings struct {
 	CountdownOn bool `json:"countdownOn"`
 	// CountdownSec is the countdown length, 1 to 30 seconds.
 	CountdownSec int `json:"countdownSec"`
+	// UnassignedCollapsed keeps the Unassigned panel folded to a strip.
+	UnassignedCollapsed bool `json:"unassignedCollapsed,omitempty"`
 }
 
 // Folder picker purposes.
