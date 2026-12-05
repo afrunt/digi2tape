@@ -54,6 +54,43 @@ export namespace convert {
 
 }
 
+export namespace jcard {
+	
+	export class Options {
+	    tracklist: tracklist.Options;
+	    tapeType: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Options(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tracklist = this.convertValues(source["tracklist"], tracklist.Options);
+	        this.tapeType = source["tapeType"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace main {
 	
 	export class SideView {
@@ -173,10 +210,16 @@ export namespace main {
 	    // Go type: project
 	    loudness: any;
 	    aside?: boolean;
+	    trimStartMs?: number;
+	    trimEndMs?: number;
+	    fadeInMs?: number;
+	    fadeOutMs?: number;
 	    missing: boolean;
 	    tooLong: boolean;
 	    gainDb: number;
 	    capped: boolean;
+	    playMs: number;
+	    trimmed: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new TrackView(source);
@@ -193,10 +236,16 @@ export namespace main {
 	        this.source = this.convertValues(source["source"], null);
 	        this.loudness = this.convertValues(source["loudness"], null);
 	        this.aside = source["aside"];
+	        this.trimStartMs = source["trimStartMs"];
+	        this.trimEndMs = source["trimEndMs"];
+	        this.fadeInMs = source["fadeInMs"];
+	        this.fadeOutMs = source["fadeOutMs"];
 	        this.missing = source["missing"];
 	        this.tooLong = source["tooLong"];
 	        this.gainDb = source["gainDb"];
 	        this.capped = source["capped"];
+	        this.playMs = source["playMs"];
+	        this.trimmed = source["trimmed"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -255,6 +304,38 @@ export namespace main {
 	        this.totalMs = source["totalMs"];
 	        this.suggestion = this.convertValues(source["suggestion"], Suggestion);
 	        this.notices = source["notices"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FillResult {
+	    project: ProjectView;
+	    added: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new FillResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.project = this.convertValues(source["project"], ProjectView);
+	        this.added = source["added"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -383,6 +464,22 @@ export namespace main {
 		}
 	}
 	
+	export class SilenceResult {
+	    trimStartMs: number;
+	    trimEndMs: number;
+	    silent: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SilenceResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.trimStartMs = source["trimStartMs"];
+	        this.trimEndMs = source["trimEndMs"];
+	        this.silent = source["silent"];
+	    }
+	}
 	
 	export class TapeInfo {
 	    type: string;
@@ -397,6 +494,41 @@ export namespace main {
 	        this.type = source["type"];
 	        this.sideMs = source["sideMs"];
 	    }
+	}
+	
+	export class TrimResult {
+	    project: ProjectView;
+	    trimmed: number;
+	    messages: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new TrimResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.project = this.convertValues(source["project"], ProjectView);
+	        this.trimmed = source["trimmed"];
+	        this.messages = source["messages"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -470,6 +602,24 @@ export namespace project {
 		    return a;
 		}
 	}
+	export class Trim {
+	    trimStartMs?: number;
+	    trimEndMs?: number;
+	    fadeInMs?: number;
+	    fadeOutMs?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Trim(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.trimStartMs = source["trimStartMs"];
+	        this.trimEndMs = source["trimEndMs"];
+	        this.fadeInMs = source["fadeInMs"];
+	        this.fadeOutMs = source["fadeOutMs"];
+	    }
+	}
 
 }
 
@@ -488,6 +638,10 @@ export namespace scan {
 	    range: convert.Range;
 	    group: string;
 	    error: string;
+	    playlist: string;
+	    order: number;
+	    inProject: boolean;
+	    folder: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Candidate(source);
@@ -507,6 +661,10 @@ export namespace scan {
 	        this.range = this.convertValues(source["range"], convert.Range);
 	        this.group = source["group"];
 	        this.error = source["error"];
+	        this.playlist = source["playlist"];
+	        this.order = source["order"];
+	        this.inProject = source["inProject"];
+	        this.folder = source["folder"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -567,6 +725,10 @@ export namespace settings {
 	    countdownSec: number;
 	    unassignedCollapsed?: boolean;
 	    export: tracklist.Options;
+	    jcardTapeType: boolean;
+	    toneHz: number;
+	    toneDbfs: number;
+	    outputTrimDb: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -588,6 +750,10 @@ export namespace settings {
 	        this.countdownSec = source["countdownSec"];
 	        this.unassignedCollapsed = source["unassignedCollapsed"];
 	        this.export = this.convertValues(source["export"], tracklist.Options);
+	        this.jcardTapeType = source["jcardTapeType"];
+	        this.toneHz = source["toneHz"];
+	        this.toneDbfs = source["toneDbfs"];
+	        this.outputTrimDb = source["outputTrimDb"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

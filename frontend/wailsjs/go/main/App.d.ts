@@ -6,6 +6,7 @@ import {tracklist} from '../models';
 import {settings} from '../models';
 import {scan} from '../models';
 import {project} from '../models';
+import {jcard} from '../models';
 import {audio} from '../models';
 
 export function AddCassette(arg1:tape.Type):Promise<main.ProjectView>;
@@ -28,19 +29,29 @@ export function CreateProject(arg1:string,arg2:string):Promise<main.ProjectView>
 
 export function CurrentProject():Promise<main.ProjectView>;
 
+export function DetectSilence(arg1:string):Promise<main.SilenceResult>;
+
 export function DiscardChanges():Promise<main.ProjectView>;
 
 export function ExportText(arg1:tracklist.Options):Promise<string>;
+
+export function FillSide(arg1:string,arg2:string):Promise<main.FillResult>;
 
 export function GetNormalizeLimits():Promise<main.NormalizeLimits>;
 
 export function GetSettings():Promise<settings.Settings>;
 
-export function ImportCandidates(arg1:Array<scan.Candidate>):Promise<main.ImportResult>;
+export function ImportCandidates(arg1:Array<scan.Candidate>,arg2:project.Location):Promise<main.ImportResult>;
+
+export function JCardHTML(arg1:jcard.Options):Promise<string>;
 
 export function MarkSideRecorded(arg1:string,arg2:string,arg3:boolean):Promise<main.ProjectView>;
 
 export function MoveTrack(arg1:string,arg2:project.Location):Promise<main.ProjectView>;
+
+export function MoveTracks(arg1:Array<string>,arg2:project.Location):Promise<main.ProjectView>;
+
+export function OpenFile(arg1:string):Promise<void>;
 
 export function OpenProject(arg1:string):Promise<main.ProjectView>;
 
@@ -48,11 +59,11 @@ export function PauseSide():Promise<void>;
 
 export function PlaySide(arg1:string,arg2:string,arg3:number):Promise<main.SideState>;
 
-export function PlayTone():Promise<main.SideState>;
+export function PlayTone(arg1:number,arg2:number):Promise<main.SideState>;
 
 export function PlaybackDevices():Promise<Array<audio.Device>>;
 
-export function PreviewTrack(arg1:string):Promise<main.SideState>;
+export function PreviewTrack(arg1:string,arg2:number,arg3:project.Trim):Promise<main.SideState>;
 
 export function RecentProjects():Promise<Array<project.RecentEntry>>;
 
@@ -66,9 +77,13 @@ export function RemoveRecent(arg1:string):Promise<void>;
 
 export function RemoveTrack(arg1:string):Promise<main.ProjectView>;
 
+export function RemoveTracks(arg1:Array<string>):Promise<main.ProjectView>;
+
 export function ResumeSide():Promise<void>;
 
 export function SaveExportText(arg1:tracklist.Options):Promise<string>;
+
+export function SaveJCard(arg1:jcard.Options):Promise<string>;
 
 export function SaveProject():Promise<main.ProjectView>;
 
@@ -77,6 +92,8 @@ export function SaveProjectAs(arg1:string,arg2:string):Promise<main.ProjectView>
 export function ScanSources(arg1:Array<string>):Promise<Array<scan.Candidate>>;
 
 export function SeekSide(arg1:number):Promise<void>;
+
+export function SetCalibration(arg1:number,arg2:number,arg3:number):Promise<void>;
 
 export function SetCassetteLabel(arg1:string,arg2:string):Promise<main.ProjectView>;
 
@@ -108,9 +125,13 @@ export function SetTiming(arg1:tape.Timing,arg2:boolean):Promise<main.ProjectVie
 
 export function SetTrackMeta(arg1:string,arg2:string,arg3:string):Promise<main.ProjectView>;
 
+export function SetTrackTrim(arg1:string,arg2:project.Trim):Promise<main.ProjectView>;
+
 export function SetUnassignedCollapsed(arg1:boolean):Promise<void>;
 
 export function SideState():Promise<main.SideState>;
+
+export function SortList(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<main.ProjectView>;
 
 export function StopSide():Promise<void>;
 
@@ -118,6 +139,10 @@ export function SuggestCassettes(arg1:tape.Type):Promise<main.Suggestion>;
 
 export function TapeTypes():Promise<Array<main.TapeInfo>>;
 
+export function TrimSilence(arg1:Array<string>):Promise<main.TrimResult>;
+
 export function UnassignTrack(arg1:string):Promise<main.ProjectView>;
+
+export function UnassignTracks(arg1:Array<string>):Promise<main.ProjectView>;
 
 export function Undo():Promise<main.ProjectView>;

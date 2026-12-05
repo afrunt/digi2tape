@@ -43,7 +43,7 @@ func previewApp(t *testing.T) (a *App, cassetteID, trackID string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.PreviewTrack(id); err != nil {
+	if _, err := a.PreviewTrack(id, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	return a, v.Cassettes[0].ID, id
@@ -74,5 +74,23 @@ func TestRemovingPreviewedTrackStopsIt(t *testing.T) {
 	}
 	if a.player.Playing() {
 		t.Fatal("preview of a removed track still plays")
+	}
+}
+
+func TestSideItemsCarryTrimAndOutputTrim(t *testing.T) {
+	a, cid, id := previewApp(t)
+	if _, err := a.MoveTrack(id, project.Location{CassetteID: cid, Side: "A", Index: -1}); err != nil {
+		t.Fatal(err)
+	}
+	tr := project.Trim{FadeInMs: 100, FadeOutMs: 200}
+	if _, err := a.SetTrackTrim(id, tr); err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := a.sideItems(a.proj, cid, "A", -3.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].GainDB != -3.5 || items[0].FadeInMs != 100 || items[0].FadeOutMs != 200 {
+		t.Fatalf("items %+v", items)
 	}
 }

@@ -27,7 +27,7 @@ func TestLoadMissingAndCorruptFallBackToDefaults(t *testing.T) {
 func TestSaveLoadRoundTripAndNormalize(t *testing.T) {
 	dir := appdata.Dir{Path: filepath.Join(t.TempDir(), ".digi2tape")}
 	st := NewStore(dir)
-	in := Settings{OutputDeviceName: "USB Audio", MonitorDeviceName: "Headphones", PreviewDeviceName: "Speakers", Language: "uk", Theme: "light", FontScale: 120, DefaultTape: tape.C60, LastImportDir: "/m", CountdownOn: true, CountdownSec: 12, UnassignedCollapsed: true, Export: tracklist.Options{IncludeArtist: true, Numbering: tracklist.NumberPerSide, Labels: true}}
+	in := Settings{OutputDeviceName: "USB Audio", MonitorDeviceName: "Headphones", PreviewDeviceName: "Speakers", Language: "uk", Theme: "light", FontScale: 120, DefaultTape: tape.C60, LastImportDir: "/m", CountdownOn: true, CountdownSec: 12, UnassignedCollapsed: true, Export: tracklist.Options{IncludeArtist: true, Numbering: tracklist.NumberPerSide, Labels: true}, ToneHz: 400, ToneDBFS: -20, OutputTrimDB: -1.5}
 	if err := st.Save(in); err != nil {
 		t.Fatal(err)
 	}
@@ -102,5 +102,20 @@ func TestStartAndRememberFolder(t *testing.T) {
 	}
 	if s.StartFolder("other") != "" {
 		t.Fatal("unknown purpose")
+	}
+}
+
+func TestCalibrationDefaultsAndNormalize(t *testing.T) {
+	d := Defaults()
+	if d.ToneHz != 1000 || d.ToneDBFS != -10 || d.OutputTrimDB != 0 {
+		t.Fatalf("defaults %+v", d)
+	}
+	s := Settings{ToneHz: 440, ToneDBFS: -6, OutputTrimDB: 12}.Normalize()
+	if s.ToneHz != 1000 || s.ToneDBFS != -10 || s.OutputTrimDB != MaxOutputTrimDB {
+		t.Fatalf("normalized %+v", s)
+	}
+	s = Settings{ToneHz: 10000, ToneDBFS: 0, OutputTrimDB: -30}.Normalize()
+	if s.ToneHz != 10000 || s.ToneDBFS != 0 || s.OutputTrimDB != MinOutputTrimDB {
+		t.Fatalf("kept %+v", s)
 	}
 }

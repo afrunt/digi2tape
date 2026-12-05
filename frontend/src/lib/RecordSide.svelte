@@ -11,6 +11,7 @@
     ResumeSide,
     SeekSide,
     SetMonitor,
+    SetCalibration,
     SetCountdown,
     SetMonitorDevice,
     SetOutputDevice,
@@ -54,12 +55,40 @@
     let at = p.timing.leadInMs
     return side.trackIds.map((id, i) => {
       const tr = p.tracks[id]
-      const row = { id, i, title: tr?.title ?? '', artist: tr?.artist ?? '', durationMs: tr?.durationMs ?? 0, startMs: at }
-      at += row.durationMs + p.timing.gapMs
+      const row = { id, i, title: tr?.title ?? '', artist: tr?.artist ?? '', playMs: tr?.playMs ?? 0, startMs: at }
+      at += row.playMs + p.timing.gapMs
       return row
     })
   })
-  const programMs = $derived(tracks.length ? tracks[tracks.length - 1].startMs + tracks[tracks.length - 1].durationMs : 0)
+  type Next = { cassetteId: string; side: 'A' | 'B'; label: string; flip: boolean }
+  // The next side in board order with tracks; unrecordable ones are skipped
+  // and listed with their reason.
+  const upcoming = $derived.by(() => {
+    const p = ui.project
+    const skipped: { label: string; reason: string }[] = []
+    if (!p || !rec) return { next: null as Next | null, skipped }
+    const order = p.cassettes.flatMap((c, ci) => (['A', 'B'] as const).map((s) => ({ c, ci, s, v: s === 'A' ? c.A : c.B })))
+    const at = order.findIndex((o) => o.c.id === rec.cassetteId && o.s === rec.side)
+    for (const o of order.slice(at + 1)) {
+      if (!o.v.trackIds.length) continue
+      const label = `${o.c.label || t('board.cassetteN', { n: o.ci + 1 })} · ${t('board.side', { side: o.s })}`
+      const reason = o.v.over ? t('board.recordOver') : o.v.missing > 0 ? t('board.recordMissing') : ''
+      if (reason) {
+        skipped.push({ label, reason })
+        continue
+      }
+      return { next: { cassetteId: o.c.id, side: o.s, label, flip: o.c.id === rec.cassetteId }, skipped }
+    }
+    return { next: null, skipped }
+  })
+
+  function goNext() {
+    const n = upcoming.next
+    if (!n || active) return
+    ui.record = { cassetteId: n.cassetteId, side: n.side }
+  }
+
+  const programMs = $derived(tracks.length ? tracks[tracks.length - 1].startMs + tracks[tracks.length - 1].playMs : 0)
 
   const sidePlaying = $derived(!!playState && playState.playing && playState.kind === 'side')
   const tonePlaying = $derived(!!playState && playState.playing && playState.kind === 'tone')
@@ -88,6 +117,8 @@
     error = ''
     finished = false
     countdown = 0
+    // Switching to the next side keeps the devices and settings already loaded.
+    if (timer) return void poll()
     if (ui.preview) {
       await StopSide().catch(() => {})
       ui.preview = ''
@@ -99,6 +130,9 @@
       monitorDev = known(s.monitorDeviceName)
       countdownOn = s.countdownOn
       preroll = savedPreroll = s.countdownSec || PREROLL_DEFAULT
+      toneHz = s.toneHz
+      toneDbfs = s.toneDbfs
+      trimDb = s.outputTrimDb
     } catch (e) {
       error = errText(e)
     }
@@ -241,10 +275,28 @@
     await poll()
   }
 
+  const TONE_FREQS = [400, 1000, 10000]
+  const TONE_LEVELS = [-20, -10, 0]
+  const TRIM_MIN = -20
+  const TRIM_MAX = 6
+  let toneHz = $state(1000)
+  let toneDbfs = $state(-10)
+  let trimDb = $state(0)
+
+  async function saveCalibration() {
+    const v = Number(trimDb)
+    trimDb = Number.isFinite(v) ? Math.min(TRIM_MAX, Math.max(TRIM_MIN, Math.round(v * 2) / 2)) : 0
+    try {
+      await SetCalibration(toneHz, toneDbfs, trimDb)
+    } catch (e) {
+      error = errText(e)
+    }
+  }
+
   async function tone() {
     try {
       if (tonePlaying) await StopSide()
-      else playState = await PlayTone()
+      else playState = await PlayTone(toneHz, toneDbfs)
       error = ''
     } catch (e) {
       error = errText(e)
@@ -356,7 +408,7 @@
                   <span class="num">{tr.i + 1}</span>
                   <span class="t">{tr.title || t('board.untitled')}{#if tr.artist}<span class="muted">{` · ${tr.artist}`}</span>{/if}</span>
                   <span class="dur">{formatClock(tr.startMs)}</span>
-                  <span class="dur">{formatDuration(tr.durationMs)}</span>
+                  <span class="dur">{formatDuration(tr.playMs)}</span>
                 </button>
               </li>
             {/each}
@@ -374,6 +426,45 @@
           {#if !side.recordedAt}<button class="primary" onclick={() => mark(true)}>{t('recw.markRecorded')}</button>{/if}
         </div>
       {/if}
+
+      {#if !active && (finished || side.recordedAt) && (upcoming.next || upcoming.skipped.length)}
+        <div class="next" role="status">
+          {#each upcoming.skipped as sk}
+            <p class="muted small">{t('recw.skipped', { side: sk.label, reason: sk.reason })}</p>
+          {/each}
+          {#if upcoming.next}
+            <div class="row">
+              <span class="grow muted small">{upcoming.next.flip ? t('recw.flipHint') : t('recw.insertHint', { side: upcoming.next.label })}</span>
+              <button class="primary" onclick={goNext}>{t('recw.next', { side: upcoming.next.flip ? t('board.side', { side: upcoming.next.side }) : upcoming.next.label })} →</button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      <details class="calib">
+        <summary>{t('recw.calib')}{#if trimDb}<span class="muted small"> · {t('recw.trim')} {trimDb > 0 ? '+' : ''}{trimDb} dB</span>{/if}</summary>
+        <div class="row">
+          <label>
+            {t('recw.toneFreq')}
+            <select bind:value={toneHz} disabled={active} onchange={saveCalibration}>
+              {#each TONE_FREQS as f (f)}<option value={f}>{f >= 1000 ? `${f / 1000} kHz` : `${f} Hz`}</option>{/each}
+            </select>
+          </label>
+          <label>
+            {t('recw.toneLevel')}
+            <select bind:value={toneDbfs} disabled={active} onchange={saveCalibration}>
+              {#each TONE_LEVELS as l (l)}<option value={l}>{l} dBFS</option>{/each}
+            </select>
+          </label>
+          <label title={t('recw.trimHint')}>
+            {t('recw.trim')}
+            <input type="number" min={TRIM_MIN} max={TRIM_MAX} step="0.5" bind:value={trimDb} disabled={active} onchange={saveCalibration} />
+            dB
+          </label>
+        </div>
+        <p class="muted small">{t('recw.trimHint')}</p>
+        {#if trimDb > 0}<p class="warn small">{t('recw.trimClip')}</p>{/if}
+      </details>
 
       <div class="row transport">
         <div class="check" title={t('recw.prerollTitle')}>
@@ -415,6 +506,23 @@
 {/if}
 
 <style>
+  .calib summary {
+    cursor: pointer;
+    user-select: none;
+  }
+  .calib .row {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .calib input[type='number'] {
+    width: 4.5em;
+  }
+  .calib p {
+    margin: 4px 0 0;
+  }
+  .warn {
+    color: var(--warning);
+  }
   .backdrop {
     position: fixed;
     inset: 0;
@@ -554,6 +662,17 @@
   }
   .warn {
     color: var(--warning);
+  }
+  .next {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-control);
+  }
+  .next p {
+    margin: 0;
   }
   .done {
     padding: 8px 12px;

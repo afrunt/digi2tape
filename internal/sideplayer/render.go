@@ -28,14 +28,32 @@ type Item struct {
 	ID     string
 	Path   string
 	GainDB float64
+	// The trim skips the ends of the file; the fades ramp the trimmed range
+	// linearly from and to silence.
+	TrimStartMs, TrimEndMs int64
+	FadeInMs, FadeOutMs    int64
 }
 
 type segment struct {
 	Item
 	gain    float64 // linear
-	dataOff int64
-	frames  int64
+	dataOff int64   // byte offset of the first played frame
+	frames  int64   // played frames
+	fadeIn  int64
+	fadeOut int64
 	start   int64 // programme position of the first frame
+}
+
+// factor is the fade gain of frame k of the segment.
+func (s segment) factor(k int64) float64 {
+	g := 1.0
+	if k < s.fadeIn {
+		g = float64(k) / float64(s.fadeIn)
+	}
+	if left := s.frames - 1 - k; left < s.fadeOut {
+		g = min(g, float64(left)/float64(s.fadeOut))
+	}
+	return g
 }
 
 // Renderer describes a side programme: lead-in silence, then the tracks with
@@ -71,7 +89,10 @@ func NewRenderer(items []Item, leadInMs, gapMs int64) (*Renderer, error) {
 		if fm != Format {
 			return nil, i18n.New("convert.unsupported")
 		}
-		seg := segment{Item: it, gain: math.Pow(10, it.GainDB/20), dataOff: off, frames: n / frameBytes, start: pos}
+		skip := min(MsToFrames(max(it.TrimStartMs, 0)), n/frameBytes)
+		frames := max(n/frameBytes-skip-MsToFrames(max(it.TrimEndMs, 0)), 0)
+		seg := segment{Item: it, gain: math.Pow(10, it.GainDB/20), dataOff: off + skip*frameBytes, frames: frames, start: pos,
+			fadeIn: min(MsToFrames(max(it.FadeInMs, 0)), frames), fadeOut: min(MsToFrames(max(it.FadeOutMs, 0)), frames)}
 		r.segs = append(r.segs, seg)
 		pos += seg.frames
 		if i < len(items)-1 {
@@ -200,12 +221,23 @@ func (rd *Reader) read(idx int, out []byte) error {
 		}
 		rd.f, rd.cur = f, idx
 	}
-	off := s.dataOff + (rd.pos-s.start)*frameBytes
+	k := rd.pos - s.start
+	off := s.dataOff + k*frameBytes
 	if _, err := rd.f.ReadAt(out, off); err != nil && err != io.EOF {
 		return err
 	}
-	if s.GainDB != 0 {
-		rd.applyGain(out, s.gain)
+	n := int64(len(out) / frameBytes)
+	if k >= s.fadeIn && k+n <= s.frames-s.fadeOut {
+		if s.GainDB != 0 {
+			rd.applyGain(out, s.gain)
+		}
+		return nil
+	}
+	for j := int64(0); j < n; j++ {
+		g := s.gain * s.factor(k+j)
+		if g != 1 {
+			rd.applyGain(out[j*frameBytes:(j+1)*frameBytes], g)
+		}
 	}
 	return nil
 }
@@ -228,20 +260,29 @@ func (rd *Reader) applyGain(b []byte, g float64) {
 	}
 }
 
-// toneReader is an endless 1 kHz sine at -10 dBFS on both channels.
-type toneReader struct{ i int64 }
+// toneReader is an endless sine on both channels.
+type toneReader struct {
+	i   int64
+	hz  float64
+	amp float64
+}
 
-// ToneHz and ToneDBFS describe the calibration tone.
+// DefaultToneHz and DefaultToneDBFS describe the default calibration tone.
 const (
-	ToneHz   = 1000.0
-	ToneDBFS = -10.0
+	DefaultToneHz   = 1000
+	DefaultToneDBFS = -10
 )
 
+// newTone returns a sine of hz at dbfs; levels above 0 dBFS clip.
+func newTone(hz, dbfs float64) *toneReader {
+	return &toneReader{hz: hz, amp: math.Pow(10, dbfs/20) * math.MaxInt16}
+}
+
 func (t *toneReader) Read(p []byte) (int, error) {
-	amp := math.Pow(10, ToneDBFS/20) * math.MaxInt16
 	n := len(p) - len(p)%frameBytes
 	for o := 0; o < n; o += frameBytes {
-		s := int16(math.Round(amp * math.Sin(2*math.Pi*ToneHz*float64(t.i)/float64(Format.SampleRate))))
+		v := math.Round(t.amp * math.Sin(2*math.Pi*t.hz*float64(t.i)/float64(Format.SampleRate)))
+		s := int16(min(max(v, math.MinInt16), math.MaxInt16))
 		p[o], p[o+1], p[o+2], p[o+3] = byte(s), byte(uint16(s)>>8), byte(s), byte(uint16(s)>>8)
 		t.i++
 	}

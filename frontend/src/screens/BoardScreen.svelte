@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte'
+  import { OnFileDrop, OnFileDropOff } from '../../wailsjs/runtime/runtime'
   import { t } from '../lib/i18n.svelte'
   import {
     AddCassette,
@@ -10,7 +11,9 @@
     ChooseImportFolder,
     CloseProject,
     DiscardChanges,
+    FillSide,
     MoveTrack,
+    MoveTracks,
     OpenProject,
     PauseSide,
     Redistribute,
@@ -18,7 +21,10 @@
     Redo,
     RemoveCassette,
     RemoveTrack,
+    RemoveTracks,
+    SortList,
     UnassignTrack,
+    UnassignTracks,
     SaveProject,
     ScanSources,
     SetCassetteLabel,
@@ -35,7 +41,7 @@
   } from '../../wailsjs/go/main/App'
   import { main, project } from '../../wailsjs/go/models'
   import PreviewPlayer from '../lib/PreviewPlayer.svelte'
-  import { SIDES, apply, ask, errText, formatDuration, formatGain, hooks, previewTrack, runImport, stopPreview, ui } from '../lib/store.svelte'
+  import { SIDES, apply, ask, errText, formatDuration, formatGain, hooks, previewTrack, runImport, runTrimSilence, stopPreview, ui } from '../lib/store.svelte'
 
   type SideKey = 'A' | 'B'
 
@@ -52,6 +58,9 @@
   const p = $derived(ui.project!)
   const busy = $derived(!!ui.job)
   const blocked = $derived(busy || !!ui.record)
+  const usedSides = $derived(p.cassettes.flatMap((c) => [c.A, c.B]).filter((s) => s.trackIds.length > 0))
+  const sidesWithTracks = $derived(usedSides.length)
+  const recordedSides = $derived(usedSides.filter((s) => s.recordedAt).length)
 
   onMount(async () => {
     try {
@@ -132,7 +141,7 @@
   }
 
   function dialogOpen() {
-    return !!(ui.ask || ui.saveAsOpen || ui.importing || ui.normalizeOpen || ui.record || ui.quit)
+    return !!(ui.ask || ui.saveAsOpen || ui.importing || ui.normalizeOpen || ui.trim || ui.record || ui.quit)
   }
 
   async function close(create = false) {
@@ -185,13 +194,14 @@
 
   // ---- import ----
 
-  async function importPaths(paths: string[], folder: boolean) {
+  async function importPaths(paths: string[], folder: boolean, target: project.Location | null = null) {
     if (!paths.length) return
+    ui.importTarget = target
     try {
       const cands = await ScanSources(paths)
-      // Plain files the user picked one by one import directly; a folder or a
-      // cue sheet opens the picker.
-      if (!folder && cands.every((c) => !c.cuePath)) await runImport(cands)
+      // Plain files the user picked one by one import directly; a folder, a
+      // cue sheet, a playlist or a source already in the project opens the picker.
+      if (!folder && cands.every((c) => !c.cuePath && !c.playlist && !c.inProject && !c.folder)) await runImport(cands)
       else ui.importing = cands
     } catch (e) {
       ui.error = errText(e)
@@ -206,6 +216,25 @@
       ui.error = errText(e)
     }
   }
+
+  // Files dropped from the OS: a drop on an unlocked side appends there,
+  // anywhere else (Unassigned, a locked side) imports as usual.
+  function onFileDrop(x: number, y: number, paths: string[]) {
+    if (!paths.length) return
+    if (blocked || dialogOpen()) {
+      ui.error = t('board.dropBusy')
+      return
+    }
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop-side]')
+    const cid = el?.dataset.dropCassette ?? ''
+    const side = el?.dataset.dropSide ?? ''
+    const c = cid ? p.cassettes.find((v) => v.id === cid) : undefined
+    const sv = c && (side === 'A' || side === 'B') ? sideOf(c, side) : undefined
+    const target = sv && !sv.locked ? project.Location.createFrom({ cassetteId: cid, side, index: -1 }) : null
+    void importPaths(paths, false, target)
+  }
+  onMount(() => OnFileDrop(onFileDrop, true))
+  onDestroy(() => OnFileDropOff())
 
   async function importFolder() {
     if (blocked || dialogOpen()) return
@@ -229,9 +258,15 @@
   const onRedo = () => {
     if (!blocked && !dialogOpen() && p.canRedo) void apply(Redo())
   }
-  Object.assign(hooks, { newProject: onNew, openProject: onOpen, save: onSave, close: onClose, importFiles, importFolder, undo: onUndo, redo: onRedo })
+  const onRedistribute = () => {
+    if (!blocked && !dialogOpen() && p.cassettes.length) void apply(Redistribute())
+  }
+  const onExport = () => {
+    if (!blocked && !dialogOpen() && p.cassettes.length) ui.exportOpen = true
+  }
+  Object.assign(hooks, { newProject: onNew, openProject: onOpen, save: onSave, close: onClose, importFiles, importFolder, undo: onUndo, redo: onRedo, redistribute: onRedistribute, exportTracks: onExport })
   onDestroy(() => {
-    for (const k of ['newProject', 'openProject', 'save', 'close', 'importFiles', 'importFolder', 'undo', 'redo'] as const) hooks[k] = null
+    for (const k of ['newProject', 'openProject', 'save', 'close', 'importFiles', 'importFolder', 'undo', 'redo', 'redistribute', 'exportTracks'] as const) hooks[k] = null
   })
 
   // ---- cassettes ----
@@ -313,6 +348,7 @@
 
   type Target = { cassetteId: string; side: string; index: number }
   let dragId = $state('')
+  let dragMany: string[] = $state([])
   let dropAt: Target | null = $state(null)
 
   function listOf(cassetteId: string, side: string): string[] {
@@ -330,12 +366,14 @@
   function dragStart(ev: DragEvent, id: string) {
     if (blocked) return ev.preventDefault()
     dragId = id
+    dragMany = isSel.has(id) && selected.length > 1 ? [...selected] : []
     ev.dataTransfer?.setData('text/plain', id)
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move'
   }
 
   function dragEnd() {
     dragId = ''
+    dragMany = []
     dropAt = null
   }
 
@@ -343,6 +381,11 @@
     if (!dragId || lockedAt(cassetteId, side)) return
     ev.preventDefault()
     ev.stopPropagation()
+    // A filtered Unassigned list only accepts drops at its end.
+    if (!cassetteId && filter.trim()) {
+      dropAt = { cassetteId, side, index: p.unassigned.length }
+      return
+    }
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect()
     dropAt = { cassetteId, side, index: ev.clientY > r.top + r.height / 2 ? index + 1 : index }
   }
@@ -361,10 +404,12 @@
   async function drop(ev: DragEvent) {
     ev.preventDefault()
     const id = dragId || ev.dataTransfer?.getData('text/plain') || ''
+    const many = dragMany
     const to = dropAt
     dragEnd()
     if (!id || !to) return
-    await moveTo(id, to)
+    if (many.length) await moveMany(many, to)
+    else await moveTo(id, to)
   }
 
   async function moveTo(id: string, to: Target) {
@@ -376,10 +421,22 @@
     await apply(MoveTrack(id, project.Location.createFrom({ cassetteId: to.cassetteId, side: to.side, index })))
   }
 
+  // The index counts positions after the moved tracks left the target list.
+  async function moveMany(ids: string[], to: Target) {
+    const list = listOf(to.cassetteId, to.side)
+    const moving = new Set(ids)
+    const index = to.index < 0 ? -1 : to.index - list.slice(0, to.index).filter((x) => moving.has(x)).length
+    await apply(MoveTracks(ids, project.Location.createFrom({ cassetteId: to.cassetteId, side: to.side, index })))
+  }
+
   // Keyboard alternative to dragging: "Move to…" appends to the chosen list.
   async function moveMenu(id: string, value: string, el: HTMLSelectElement) {
     el.value = ''
     if (!value) return
+    if (value === 'trim') {
+      ui.trim = id
+      return
+    }
     if (value === 'up' || value === 'down') {
       const loc = locate(id)
       if (!loc) return
@@ -403,6 +460,124 @@
     return null
   }
 
+  // ---- selection ----
+
+  let selected: string[] = $state([])
+  let anchor = ''
+  const isSel = $derived(new Set(selected))
+
+  // Ids that left the project drop out of the selection.
+  $effect(() => {
+    const tracks = p.tracks
+    untrack(() => {
+      if (selected.some((id) => !tracks[id])) selected = selected.filter((id) => tracks[id])
+    })
+  })
+
+  function rowClick(ev: MouseEvent, id: string, rows: string[]) {
+    if (blocked) return
+    const el = ev.target as HTMLElement
+    if (!el.closest('.sel') && el.closest('button, input, select, label')) return
+    if (ev.shiftKey && anchor && rows.includes(anchor)) {
+      const a = rows.indexOf(anchor)
+      const b = rows.indexOf(id)
+      selected = rows.slice(Math.min(a, b), Math.max(a, b) + 1)
+      return
+    }
+    anchor = id
+    if (ev.metaKey || ev.ctrlKey) selected = isSel.has(id) ? selected.filter((x) => x !== id) : [...selected, id]
+    else selected = selected.length === 1 && selected[0] === id ? [] : [id]
+  }
+
+  const clearSelection = () => {
+    selected = []
+    anchor = ''
+  }
+  const selOnSide = $derived(selected.filter((id) => locate(id)?.cassetteId))
+
+  async function selMove(value: string, el: HTMLSelectElement) {
+    el.value = ''
+    if (!value || !selected.length) return
+    const [cassetteId, side] = value === 'none' ? ['', ''] : value.split(':')
+    if (await apply(MoveTracks(selected, project.Location.createFrom({ cassetteId, side, index: -1 })))) clearSelection()
+  }
+
+  async function selAside() {
+    if (selOnSide.length && (await apply(UnassignTracks(selOnSide)))) clearSelection()
+  }
+
+  async function selRemove(ids: string[] = selected) {
+    if (!ids.length) return
+    const choice = await ask({
+      title: t('board.removeTracksTitle'),
+      message: t('board.removeTracksText', { count: ids.length }),
+      buttons: [
+        { id: 'cancel', label: t('cancel') },
+        { id: 'remove', label: t('remove'), kind: 'danger' },
+      ],
+      cancel: 'cancel',
+    })
+    if (choice === 'remove' && (await apply(RemoveTracks(ids)))) clearSelection()
+  }
+
+  // ---- sort, filter, fill ----
+
+  let filter = $state('')
+  const visibleUnassigned = $derived.by(() => {
+    const q = filter.trim().toLowerCase()
+    if (!q) return p.unassigned
+    return p.unassigned.filter((id) => {
+      const tr = p.tracks[id]
+      return !!tr && [tr.title, tr.artist, tr.album].some((v) => (v || '').toLowerCase().includes(q))
+    })
+  })
+
+  const SORT_KEYS = ['title', 'artist', 'album', 'duration', 'source'] as const
+
+  async function sortMenu(cassetteId: string, side: string, el: HTMLSelectElement) {
+    const v = el.value
+    el.value = ''
+    if (!v) return
+    const [key, dir] = v.split(':')
+    await apply(SortList(cassetteId, side, key, dir === 'desc'))
+  }
+
+  // Same rule as layout.FillSide: pending Unassigned tracks, first fit.
+  function fitCount(sv: main.SideView): number {
+    let free = sv.freeMs
+    let empty = sv.trackIds.length === 0
+    let n = 0
+    for (const id of p.unassigned) {
+      const tr = p.tracks[id]
+      if (!tr || tr.aside) continue
+      const cost = (empty ? p.timing.leadInMs : p.timing.gapMs) + tr.playMs
+      if (cost <= free) {
+        free -= cost
+        empty = false
+        n++
+      }
+    }
+    return n
+  }
+
+  async function fill(cassetteId: string, side: string) {
+    if (blocked) return
+    try {
+      const r = await FillSide(cassetteId, side)
+      ui.project = r.project
+      ui.error = ''
+      ui.notices = [...ui.notices, t('board.filled', { count: r.added })]
+    } catch (e) {
+      ui.error = errText(e)
+    }
+  }
+
+  function startMs(list: string[], i: number): number {
+    let ms = p.timing.leadInMs
+    for (let k = 0; k < i; k++) ms += (p.tracks[list[k]]?.playMs ?? 0) + p.timing.gapMs
+    return ms
+  }
+
   // ---- preview ----
 
   async function preview(id: string) {
@@ -422,15 +597,22 @@
   }
 
   function onKey(ev: KeyboardEvent) {
-    if (!ui.preview || dialogOpen()) return
+    if (dialogOpen() || editing) return
     const tgt = ev.target as HTMLElement
     if (tgt instanceof HTMLInputElement || tgt instanceof HTMLTextAreaElement || tgt instanceof HTMLSelectElement) return
-    if (ev.key === ' ') {
+    if (ui.preview && ev.key === ' ') {
       ev.preventDefault()
       void togglePause()
-    } else if (ev.key === 'Escape') {
+    } else if (ev.key === 'Escape' && ui.preview) {
       ev.preventDefault()
       void stopPreview()
+    } else if (ev.key === 'Escape' && selected.length) {
+      ev.preventDefault()
+      clearSelection()
+    } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && selected.length && !blocked) {
+      ev.preventDefault()
+      if (selOnSide.length) void selAside()
+      else void selRemove()
     }
   }
 
@@ -516,13 +698,13 @@
   </button>
   <button onclick={() => (ui.exportOpen = true)} disabled={blocked || p.cassettes.length === 0}>{t('board.export')}</button>
   <div class="grow"></div>
-  <span class="muted">{t('board.summary', { tracks: allTracks, time: formatDuration(p.totalMs), cassettes: p.cassettes.length })}</span>
+  <span class="muted">{t('board.summary', { tracks: allTracks, time: formatDuration(p.totalMs), cassettes: p.cassettes.length })}{#if sidesWithTracks}{t('board.recordedSides', { done: recordedSides, total: sidesWithTracks })}{/if}</span>
 </div>
 
-{#if ui.job?.kind === 'import'}
+{#if ui.job?.kind === 'import' || ui.job?.kind === 'trim'}
   <div class="island banner">
     <div class="grow">
-      {t('board.importing', { title: ui.job.label })} {jobPct !== null ? `${jobPct}%` : ''}
+      {t(ui.job.kind === 'trim' ? 'trim.progress' : 'board.importing', { title: ui.job.label })} {jobPct !== null ? `${jobPct}%` : ''}
       <progress max="100" value={jobPct ?? undefined}></progress>
     </div>
     <button class="danger" onclick={() => CancelJob()}>{t('cancel')}</button>
@@ -561,12 +743,15 @@
   </div>
 {/if}
 
-{#snippet trackRow(id: string, i: number, cassetteId: string, side: string, locked: boolean)}
+{#snippet trackRow(id: string, i: number, cassetteId: string, side: string, locked: boolean, rows: string[])}
   {@const tr = p.tracks[id]}
   {#if tr}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
     <li
       class="track"
-      class:dragging={dragId === id}
+      class:selected={isSel.has(id)}
+      class:dragging={dragId === id || (dragMany.length > 0 && isSel.has(id))}
+      onclick={(e) => rowClick(e, id, rows)}
       class:drop-before={dropAt && dropAt.cassetteId === cassetteId && dropAt.side === side && dropAt.index === i}
       class:missing={tr.missing}
       draggable={!blocked && !locked}
@@ -575,7 +760,7 @@
       ondragover={(e) => overRow(e, cassetteId, side, i)}
       ondrop={drop}
     >
-      <span class="num">{i + 1}</span>
+      <button class="sel num" aria-pressed={isSel.has(id)} title={t('board.selectHint')} disabled={blocked}>{i + 1}</button>
       <button class="icon play" class:on={ui.preview === id} aria-label={ui.preview === id ? t('board.stopPreview') : t('board.preview')} title={ui.preview === id ? t('board.stopPreview') : t('board.preview')} disabled={blocked || tr.missing} onclick={() => preview(id)}>
         {#if ui.preview === id}■{:else}▶{/if}
       </button>
@@ -593,13 +778,15 @@
       </span>
       {#if tr.missing}<span class="badge danger" title={t('board.missingTitle')}>{t('board.missing')}</span>{/if}
       {#if !cassetteId && tr.aside}<span class="badge" title={t('board.asideTitle')}>{t('board.aside')}</span>{/if}
+      {#if tr.trimmed}<span class="badge" title={t('board.trimmedTitle', { time: formatDuration(tr.durationMs) })}>{t('board.trimmed')}</span>{/if}
       {#if tr.tooLong}<span class="badge danger" title={t('board.tooLongTitle')}>{t('board.tooLong')}</span>{/if}
       {#if p.normalize.enabled}<span class="gain muted" class:capped={tr.capped} title={tr.capped ? t('norm.cappedTitle') : t('norm.gain')}>{formatGain(tr.gainDb)}</span>{/if}
-      <span class="dur">{formatDuration(tr.durationMs)}</span>
+      <span class="dur" title={cassetteId ? t('board.startsAt', { time: formatDuration(startMs(rows, i)) }) : undefined}>{formatDuration(tr.playMs)}</span>
       <select class="move" aria-label={t('board.moveTo')} title={t('board.moveTo')} disabled={blocked || locked} onchange={(e) => moveMenu(id, (e.currentTarget as HTMLSelectElement).value, e.currentTarget as HTMLSelectElement)}>
         <option value="">⋯</option>
         <option value="up">{t('board.moveUp')}</option>
         <option value="down">{t('board.moveDown')}</option>
+        <option value="trim">{t('trim.open')}</option>
         {#if cassetteId}<option value="none">{t('board.unassigned')}</option>{/if}
         {#each p.cassettes as c, ci (c.id)}
           {#each SIDES as s}
@@ -618,6 +805,36 @@
   {/if}
 {/snippet}
 
+{#snippet sortSelect(cassetteId: string, side: string, disabled: boolean)}
+  <select class="sort" aria-label={t('board.sort')} title={t('board.sort')} {disabled} onchange={(e) => sortMenu(cassetteId, side, e.currentTarget as HTMLSelectElement)}>
+    <option value="">⇅</option>
+    {#each SORT_KEYS as k}
+      <option value={`${k}:asc`}>{t(`board.sortBy.${k}`)} ↑</option>
+      <option value={`${k}:desc`}>{t(`board.sortBy.${k}`)} ↓</option>
+    {/each}
+  </select>
+{/snippet}
+
+{#if selected.length}
+  <div class="island banner selbar" role="toolbar" aria-label={t('board.selection')}>
+    <strong>{t('board.selected', { count: selected.length })}</strong>
+    <div class="grow"></div>
+    <select aria-label={t('board.moveTo')} disabled={blocked} onchange={(e) => selMove((e.currentTarget as HTMLSelectElement).value, e.currentTarget as HTMLSelectElement)}>
+      <option value="">{t('board.moveTo')}</option>
+      <option value="none">{t('board.unassigned')}</option>
+      {#each p.cassettes as c, ci (c.id)}
+        {#each SIDES as s}
+          {#if !sideOf(c, s).locked}<option value={`${c.id}:${s}`}>{c.label || t('board.cassetteN', { n: ci + 1 })} · {t('board.side', { side: s })}</option>{/if}
+        {/each}
+      {/each}
+    </select>
+    <button disabled={blocked} title={t('trim.silenceHint')} onclick={() => runTrimSilence([...selected])}>{t('trim.silence')}</button>
+    {#if selOnSide.length}<button disabled={blocked} onclick={selAside}>{t('board.setAside')}</button>{/if}
+    <button class="danger" disabled={blocked} onclick={() => selRemove()}>{t('board.removeSelected')}</button>
+    <button onclick={clearSelection}>{t('board.clearSelection')}</button>
+  </div>
+{/if}
+
 <div class="board">
   <section
     class="island unassigned"
@@ -625,6 +842,9 @@
     class:drop-target={ui.unassignedCollapsed && !!dragId && dropAt?.cassetteId === ''}
     ondragover={(e) => overList(e, '', '')}
     ondrop={drop}
+    style="--wails-drop-target: drop"
+    data-drop-side=""
+    data-drop-cassette=""
     aria-label={t('board.unassigned')}
   >
     {#if ui.unassignedCollapsed}
@@ -636,14 +856,18 @@
     {:else}
       <div class="row uhead">
         <h2>{t('board.unassigned')} <span class="muted small">({p.unassigned.length})</span></h2>
+        <div class="grow"></div>
+        {@render sortSelect('', '', blocked || p.unassigned.length < 2)}
         <button class="icon" aria-expanded="true" aria-label={t('board.collapseUnassigned')} title={t('board.collapseUnassigned')} onclick={toggleUnassigned}>◂</button>
       </div>
       {#if p.unassigned.length === 0}
         <p class="muted small">{allTracks === 0 ? t('board.emptyProject') : t('board.allAssigned')}</p>
+      {:else}
+        <input class="filter" type="search" bind:value={filter} placeholder={t('board.filter')} aria-label={t('board.filter')} />
       {/if}
       <ol class="tracks" class:drop-end={dropAt && dropAt.cassetteId === '' && dropAt.index === p.unassigned.length}>
-        {#each p.unassigned as id, i (id)}
-          {@render trackRow(id, i, '', '', false)}
+        {#each visibleUnassigned as id (id)}
+          {@render trackRow(id, p.unassigned.indexOf(id), '', '', false, visibleUnassigned)}
         {/each}
       </ol>
     {/if}
@@ -671,11 +895,12 @@
         <div class="sides">
           {#each SIDES as s}
             {@const sv = sideOf(c, s)}
-            <div class="side" class:over={sv.over} class:locked={sv.locked} ondragover={(e) => overList(e, c.id, s)} ondrop={drop} role="group" aria-label={t('board.side', { side: s })}>
+            <div class="side" class:over={sv.over} class:locked={sv.locked} style="--wails-drop-target: drop" data-drop-cassette={c.id} data-drop-side={s} ondragover={(e) => overList(e, c.id, s)} ondrop={drop} role="group" aria-label={t('board.side', { side: s })}>
               <div class="row shead">
                 <strong>{t('board.side', { side: s })}</strong>
                 <span class="muted small cap">{formatDuration(sv.usedMs)} / {formatDuration(sv.capacityMs)}</span>
                 <div class="grow"></div>
+                {@render sortSelect(c.id, s, blocked || sv.locked || sv.trackIds.length < 2)}
                 <label class="check small" title={t('board.lockTitle')}>
                   <input type="checkbox" checked={sv.locked} disabled={blocked} onchange={(e) => apply(SetSideLocked(c.id, s, (e.currentTarget as HTMLInputElement).checked))} />
                   {t('board.lock')}
@@ -689,13 +914,18 @@
               </div>
               <ol class="tracks" class:drop-end={dropAt && dropAt.cassetteId === c.id && dropAt.side === s && dropAt.index === sv.trackIds.length}>
                 {#each sv.trackIds as id, i (id)}
-                  {@render trackRow(id, i, c.id, s, sv.locked)}
+                  {@render trackRow(id, i, c.id, s, sv.locked, sv.trackIds)}
                 {/each}
               </ol>
               {#if sv.trackIds.length === 0}<p class="muted small empty">{t('board.dropHere')}</p>{/if}
               <div class="row sfoot">
                 <button class="primary" disabled={!canRecord(sv)} title={recordTitle(sv)} onclick={() => (ui.record = { cassetteId: c.id, side: s })}>● {t('board.record')}</button>
                 {#if sv.recordedAt}<span class="ok small" title={when(sv.recordedAt)}>✓ {t('board.recorded')}</span>{/if}
+                <div class="grow"></div>
+                {#if !sv.locked && sv.freeMs > 0}
+                  {@const n = fitCount(sv)}
+                  {#if n > 0}<button class="small" disabled={blocked} title={t('board.fillTitle', { count: n })} onclick={() => fill(c.id, s)}>{t('board.fill')}</button>{/if}
+                {/if}
               </div>
             </div>
           {/each}
@@ -878,6 +1108,10 @@
     border: 1px solid var(--control-border);
     border-radius: var(--radius-control);
   }
+  :global(.wails-drop-target-active) {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+  }
   .side.over {
     border-color: var(--danger);
   }
@@ -954,6 +1188,23 @@
   .num {
     width: 2em;
     text-align: right;
+  }
+  .sel {
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .track.selected {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .sort {
+    width: auto;
+  }
+  .filter {
+    margin-bottom: 6px;
   }
   .gain.capped {
     color: var(--warning);

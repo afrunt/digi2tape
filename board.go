@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"time"
 
 	"github.com/afrunt/digi2tape/internal/i18n"
@@ -17,6 +18,9 @@ type TrackView struct {
 	TooLong bool    `json:"tooLong"`
 	GainDB  float64 `json:"gainDb"`
 	Capped  bool    `json:"capped"`
+	// PlayMs is the length on tape after trimming.
+	PlayMs  int64 `json:"playMs"`
+	Trimmed bool  `json:"trimmed"`
 }
 
 // SideView is one cassette side with its capacity.
@@ -87,10 +91,10 @@ func (a *App) view(p *project.Project) ProjectView {
 		Unassigned: append([]string{}, l.Unassigned...), Notices: []string{}}
 	tooLong := layout.TooLongIDs(l)
 	for _, t := range l.Tracks {
-		tv := TrackView{Track: t, Missing: p.Missing(t.ID), TooLong: tooLong[t.ID]}
+		tv := TrackView{Track: t, Missing: p.Missing(t.ID), TooLong: tooLong[t.ID], PlayMs: t.PlayMs(), Trimmed: t.Trimmed()}
 		tv.GainDB, tv.Capped = l.Normalize.GainDB(t.Loudness)
 		v.Tracks[t.ID] = tv
-		v.TotalMs += t.DurationMs
+		v.TotalMs += t.PlayMs()
 	}
 	side := func(c project.Cassette, s project.Side) SideView {
 		sv := SideView{Side: s, CapacityMs: c.Type.SideMs()}
@@ -127,9 +131,9 @@ func (a *App) suggest(l project.Layout, t tape.Type) Suggestion {
 	s := Suggestion{Type: t}
 	tm := l.Timing.Normalize()
 	for _, id := range layout.Pending(l) {
-		if tr := l.Track(id); tr != nil && !layout.TooLong(tr.DurationMs, tm) {
+		if tr := l.Track(id); tr != nil && !layout.TooLong(tr.PlayMs(), tm) {
 			s.Tracks++
-			s.Ms += tr.DurationMs
+			s.Ms += tr.PlayMs()
 		}
 	}
 	s.Count, s.OK, s.MinType = layout.SuggestFor(l, t)
@@ -207,9 +211,61 @@ func (a *App) RemoveTrack(trackID string) (ProjectView, error) {
 	return a.edit(func(l *project.Layout) error { return l.RemoveTrack(trackID) })
 }
 
+// MoveTracks moves several tracks to one location, keeping their board order.
+func (a *App) MoveTracks(ids []string, to project.Location) (ProjectView, error) {
+	return a.edit(func(l *project.Layout) error { return l.MoveTracks(ids, to) })
+}
+
+// UnassignTracks sets aside the listed tracks that are on sides.
+func (a *App) UnassignTracks(ids []string) (ProjectView, error) {
+	return a.edit(func(l *project.Layout) error { return l.UnassignTracks(ids) })
+}
+
+// RemoveTracks deletes several tracks from the project.
+func (a *App) RemoveTracks(ids []string) (ProjectView, error) {
+	return a.edit(func(l *project.Layout) error { return l.RemoveTracks(ids) })
+}
+
+// SortList sorts one side (or Unassigned when cassetteID is empty) by key:
+// title, artist, album, duration or source.
+func (a *App) SortList(cassetteID, side, key string, desc bool) (ProjectView, error) {
+	return a.edit(func(l *project.Layout) error { return layout.SortList(l, cassetteID, side, key, desc) })
+}
+
+// FillResult reports a Fill side.
+type FillResult struct {
+	Project ProjectView `json:"project"`
+	Added   int         `json:"added"`
+}
+
+var errNothingToFill = errors.New("nothing to fill")
+
+// FillSide appends the pending Unassigned tracks that still fit the side.
+// Adding nothing leaves the history untouched.
+func (a *App) FillSide(cassetteID, side string) (FillResult, error) {
+	var added int
+	v, err := a.edit(func(l *project.Layout) error {
+		n, err := layout.FillSide(l, cassetteID, side)
+		if err == nil && n == 0 {
+			return errNothingToFill
+		}
+		added = n
+		return err
+	})
+	if errors.Is(err, errNothingToFill) {
+		err = nil
+	}
+	return FillResult{Project: v, Added: added}, err
+}
+
 // SetTrackMeta edits a track's title and artist.
 func (a *App) SetTrackMeta(trackID, title, artist string) (ProjectView, error) {
 	return a.edit(func(l *project.Layout) error { return l.SetTrackMeta(trackID, title, artist) })
+}
+
+// SetTrackTrim sets a track's trim and fades as one undo step.
+func (a *App) SetTrackTrim(trackID string, tr project.Trim) (ProjectView, error) {
+	return a.edit(func(l *project.Layout) error { return l.SetTrackTrim(trackID, tr) })
 }
 
 // SetSideLocked locks or unlocks a side against redistribution.

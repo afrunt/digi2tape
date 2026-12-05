@@ -11,7 +11,7 @@
     const cs = ui.importing
     if (!cs) return
     const next: Record<string, boolean> = {}
-    for (const c of cs) next[c.key] = !c.error
+    for (const c of cs) next[c.key] = !c.error && !c.inProject
     picked = next
   })
 
@@ -77,6 +77,7 @@
                     <td class="num">{c.trackNo || c.cueTrack || ''}</td>
                     <td>
                       <label for={'imp-' + c.key}>{c.title}</label>
+                      {#if c.inProject}<span class="badge small" title={t('imp.inProjectHint')}>{t('imp.inProject')}</span>{/if}
                       {#if c.error}<div class="error small">{c.error}</div>{/if}
                     </td>
                     <td class="muted">{c.artist}</td>
@@ -184,5 +185,13 @@
   }
   progress {
     width: 100%;
+  }
+  .badge {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border, currentColor);
+    opacity: 0.75;
+    white-space: nowrap;
   }
 </style>

@@ -80,7 +80,26 @@ type Track struct {
 	// Aside marks a track the user took off a side: automatic layout leaves
 	// it in Unassigned until it is moved to a side again.
 	Aside bool `json:"aside,omitempty"`
+	Trim
 }
+
+// Trim cuts the start and end of a track and fades its ends. The imported
+// WAV is never changed; playback reads only the trimmed range.
+type Trim struct {
+	TrimStartMs int64 `json:"trimStartMs,omitempty"`
+	TrimEndMs   int64 `json:"trimEndMs,omitempty"`
+	FadeInMs    int64 `json:"fadeInMs,omitempty"`
+	FadeOutMs   int64 `json:"fadeOutMs,omitempty"`
+}
+
+// MinPlayMs is the shortest play length a trim may leave.
+const MinPlayMs = 1000
+
+// PlayMs is the length of the track on tape after trimming.
+func (t Track) PlayMs() int64 { return t.DurationMs - t.TrimStartMs - t.TrimEndMs }
+
+// Trimmed reports whether any trim or fade is set.
+func (t Track) Trimmed() bool { return t.Trim != Trim{} }
 
 // Side lists the tracks of one cassette side in play order.
 type Side struct {
@@ -152,11 +171,11 @@ func (l Layout) Cassette(id string) *Cassette {
 	return nil
 }
 
-// TrackMs returns the durations of ids in order; unknown IDs count as 0.
+// TrackMs returns the play lengths of ids in order; unknown IDs count as 0.
 func (l Layout) TrackMs(ids []string) []int64 {
 	idx := make(map[string]int64, len(l.Tracks))
 	for _, t := range l.Tracks {
-		idx[t.ID] = t.DurationMs
+		idx[t.ID] = t.PlayMs()
 	}
 	out := make([]int64, len(ids))
 	for i, id := range ids {

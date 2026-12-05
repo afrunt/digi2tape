@@ -8,7 +8,7 @@ import (
 func durations(l *project.Layout) map[string]int64 {
 	dur := make(map[string]int64, len(l.Tracks))
 	for _, t := range l.Tracks {
-		dur[t.ID] = t.DurationMs
+		dur[t.ID] = t.PlayMs()
 	}
 	return dur
 }
@@ -55,7 +55,7 @@ func TooLongIDs(l project.Layout) map[string]bool {
 	out := map[string]bool{}
 	tm := l.Timing.Normalize()
 	for _, t := range l.Tracks {
-		if TooLong(t.DurationMs, tm) {
+		if TooLong(t.PlayMs(), tm) {
 			out[t.ID] = true
 		}
 	}

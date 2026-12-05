@@ -2,7 +2,9 @@
 package settings
 
 import (
+	"math"
 	"path/filepath"
+	"slices"
 
 	"github.com/afrunt/digi2tape/internal/appdata"
 	"github.com/afrunt/digi2tape/internal/tape"
@@ -57,7 +59,29 @@ type Settings struct {
 	UnassignedCollapsed bool `json:"unassignedCollapsed,omitempty"`
 	// Export holds the last options of the text export.
 	Export tracklist.Options `json:"export"`
+	// JCardTapeType prints the cassette type on the J-card spine.
+	JCardTapeType bool `json:"jcardTapeType"`
+	// ToneHz and ToneDBFS are the last calibration tone (400/1000/10000 Hz,
+	// -20/-10/0 dBFS).
+	ToneHz   int `json:"toneHz"`
+	ToneDBFS int `json:"toneDbfs"`
+	// OutputTrimDB is added to side and tone playback on the deck output,
+	// -20 to +6 dB; it is the same for all projects.
+	OutputTrimDB float64 `json:"outputTrimDb"`
 }
+
+// Calibration choices and output trim range.
+var (
+	ToneFreqs  = []int{400, 1000, 10000}
+	ToneLevels = []int{-20, -10, 0}
+)
+
+const (
+	DefaultToneHz   = 1000
+	DefaultToneDBFS = -10
+	MinOutputTrimDB = -20.0
+	MaxOutputTrimDB = 6.0
+)
 
 // Folder picker purposes.
 const (
@@ -140,7 +164,8 @@ func Visible(r Rect, screenWidths []int, maxHeight int) bool {
 
 // Defaults are used when nothing valid is stored.
 func Defaults() Settings {
-	return Settings{Language: "en", Theme: "dark", FontScale: 100, DefaultTape: tape.C90, CountdownSec: DefaultCountdownSec, Export: tracklist.Defaults()}
+	return Settings{Language: "en", Theme: "dark", FontScale: 100, DefaultTape: tape.C90, CountdownSec: DefaultCountdownSec, Export: tracklist.Defaults(),
+		ToneHz: DefaultToneHz, ToneDBFS: DefaultToneDBFS}
 }
 
 // Normalize replaces unsupported values with defaults.
@@ -164,6 +189,16 @@ func (s Settings) Normalize() Settings {
 		s.CountdownSec = d.CountdownSec
 	}
 	s.Export = s.Export.Normalize()
+	if !slices.Contains(ToneFreqs, s.ToneHz) {
+		s.ToneHz = d.ToneHz
+	}
+	if !slices.Contains(ToneLevels, s.ToneDBFS) {
+		s.ToneDBFS = d.ToneDBFS
+	}
+	if math.IsNaN(s.OutputTrimDB) {
+		s.OutputTrimDB = 0
+	}
+	s.OutputTrimDB = min(max(s.OutputTrimDB, MinOutputTrimDB), MaxOutputTrimDB)
 	return s
 }
 

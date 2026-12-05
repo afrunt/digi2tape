@@ -8,6 +8,7 @@
   import Dialogs from './lib/Dialogs.svelte'
   import ImportDialog from './lib/ImportDialog.svelte'
   import NormalizeDialog from './lib/NormalizeDialog.svelte'
+  import TrimDialog from './lib/TrimDialog.svelte'
   import ExportDialog from './lib/ExportDialog.svelte'
   import RecordSide from './lib/RecordSide.svelte'
   import BottomBar from './lib/BottomBar.svelte'
@@ -39,6 +40,7 @@
 <BottomBar />
 <ImportDialog />
 <NormalizeDialog />
+<TrimDialog />
 <ExportDialog />
 <RecordSide />
 <Dialogs />

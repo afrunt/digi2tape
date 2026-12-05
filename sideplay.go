@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/afrunt/digi2tape/internal/audio"
 	"github.com/afrunt/digi2tape/internal/i18n"
 	"github.com/afrunt/digi2tape/internal/project"
@@ -97,7 +99,8 @@ func (a *App) SetMonitor(on bool) error {
 }
 
 // sideItems checks that a side can be played and lists its tracks.
-func (a *App) sideItems(p *project.Project, cassetteID, side string) ([]sideplayer.Item, tape.Timing, error) {
+// trimDB (the deck output trim) is added to every track's gain.
+func (a *App) sideItems(p *project.Project, cassetteID, side string, trimDB float64) ([]sideplayer.Item, tape.Timing, error) {
 	l := p.Layout()
 	tm := l.Timing.Normalize()
 	c := l.Cassette(cassetteID)
@@ -123,7 +126,7 @@ func (a *App) sideItems(p *project.Project, cassetteID, side string) ([]sideplay
 			continue
 		}
 		g, _ := l.Normalize.GainDB(t.Loudness)
-		items = append(items, sideplayer.Item{ID: id, Path: p.TrackPath(id), GainDB: g})
+		items = append(items, trackItem(p, *t, g+trimDB))
 	}
 	if missing > 0 {
 		return nil, tm, i18n.New("side.missing", missing)
@@ -144,7 +147,7 @@ func (a *App) PlaySide(cassetteID, side string, fromMs int64) (SideState, error)
 	if a.sidePlaying() {
 		return a.SideState(), i18n.New("side.busy")
 	}
-	items, tm, err := a.sideItems(p, cassetteID, side)
+	items, tm, err := a.sideItems(p, cassetteID, side, a.settings.Load().OutputTrimDB)
 	if err != nil {
 		return a.SideState(), err
 	}
@@ -170,9 +173,17 @@ func (a *App) PlaySide(cassetteID, side string, fromMs int64) (SideState, error)
 	return a.SideState(), nil
 }
 
+// trackItem is the render item of a track with its trim and fades.
+func trackItem(p *project.Project, t project.Track, gainDB float64) sideplayer.Item {
+	return sideplayer.Item{ID: t.ID, Path: p.TrackPath(t.ID), GainDB: gainDB,
+		TrimStartMs: t.TrimStartMs, TrimEndMs: t.TrimEndMs, FadeInMs: t.FadeInMs, FadeOutMs: t.FadeOutMs}
+}
+
 // PreviewTrack plays one track (with its normalization gain) on the preview
-// output. It is refused while a side plays.
-func (a *App) PreviewTrack(trackID string) (SideState, error) {
+// output from fromMs into its play range. A non-nil trim is used instead of
+// the saved one, so the trim dialog can be heard before it is applied. It is
+// refused while a side plays.
+func (a *App) PreviewTrack(trackID string, fromMs int64, trim *project.Trim) (SideState, error) {
 	p, err := a.withProject()
 	if err != nil {
 		return a.SideState(), err
@@ -188,35 +199,48 @@ func (a *App) PreviewTrack(trackID string) (SideState, error) {
 	if p.Missing(trackID) {
 		return a.SideState(), i18n.New("side.missing", 1)
 	}
+	tr := *t
+	if trim != nil {
+		if err := trim.Validate(t.DurationMs); err != nil {
+			return a.SideState(), err
+		}
+		tr.Trim = *trim
+	}
 	g, _ := l.Normalize.GainDB(t.Loudness)
-	r, err := sideplayer.NewRenderer([]sideplayer.Item{{ID: trackID, Path: p.TrackPath(trackID), GainDB: g}}, 0, 0)
+	r, err := sideplayer.NewRenderer([]sideplayer.Item{trackItem(p, tr, g)}, 0, 0)
 	if err != nil {
 		return a.SideState(), err
 	}
+	pos := min(sideplayer.MsToFrames(max(fromMs, 0)), max(r.Total()-1, 0))
 	dev, err := a.resolveDevice(a.settings.Load().PreviewDeviceName)
 	if err != nil {
 		return a.SideState(), err
 	}
 	a.player.Stop()
-	if err := a.player.Play(sideplayer.KindPreview, r, 0, dev); err != nil {
+	if err := a.player.Play(sideplayer.KindPreview, r, pos, dev); err != nil {
 		return a.SideState(), err
 	}
 	a.player.SetTrackID(trackID)
 	return a.SideState(), nil
 }
 
-// PlayTone plays the 1 kHz calibration tone on the deck output until stopped.
-func (a *App) PlayTone() (SideState, error) {
+// PlayTone plays a calibration tone (400/1000/10000 Hz at -20/-10/0 dBFS,
+// plus the output trim) on the deck output until stopped.
+func (a *App) PlayTone(hz, dbfs int) (SideState, error) {
+	if !slices.Contains(settings.ToneFreqs, hz) || !slices.Contains(settings.ToneLevels, dbfs) {
+		return a.SideState(), i18n.New("side.badTone")
+	}
 	if a.sidePlaying() {
 		return a.SideState(), i18n.New("side.busy")
 	}
-	dev, err := a.resolveDevice(a.settings.Load().OutputDeviceName)
+	st := a.settings.Load()
+	dev, err := a.resolveDevice(st.OutputDeviceName)
 	if err != nil {
 		return a.SideState(), err
 	}
 	a.stopPreview()
 	a.player.Stop()
-	err = a.player.PlayTone(dev)
+	err = a.player.PlayTone(dev, float64(hz), float64(dbfs)+st.OutputTrimDB)
 	return a.SideState(), err
 }
 

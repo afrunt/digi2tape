@@ -232,7 +232,7 @@ func TestMainLostAndBusy(t *testing.T) {
 	if err := s.Play(KindSide, r, 0, "deck"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PlayTone("deck"); err == nil {
+	if err := s.PlayTone("deck", DefaultToneHz, DefaultToneDBFS); err == nil {
 		t.Fatal("second session allowed")
 	}
 	src.StopPlaybackDevice("deck")
@@ -307,7 +307,7 @@ func TestToneAndSleepWarning(t *testing.T) {
 	src := &audio.FakeSource{}
 	ev := newEvents()
 	s := NewSession(src, &fakeInhibitor{fail: errors.New("nope")}, ev.handlers())
-	if err := s.PlayTone(""); err != nil {
+	if err := s.PlayTone("", DefaultToneHz, DefaultToneDBFS); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := src.PullDevice("", 44100*frameBytes/10)
@@ -323,7 +323,7 @@ func TestToneAndSleepWarning(t *testing.T) {
 	if cross < 195 || cross > 205 {
 		t.Errorf("tone crossings %d in 100 ms", cross)
 	}
-	if db := 20 * math.Log10(peak/32767); math.Abs(db-ToneDBFS) > 0.1 {
+	if db := 20 * math.Log10(peak/32767); math.Abs(db-DefaultToneDBFS) > 0.1 {
 		t.Errorf("tone level %.2f dBFS", db)
 	}
 	r, _ := NewRenderer([]Item{{Path: track(t, 4410, 1)}}, 0, 0)
@@ -421,5 +421,109 @@ func TestSwitchOutputStopsClashingMonitor(t *testing.T) {
 	ev.wait(t)
 	if len(ev.monitor) != 1 || s.State().Monitor {
 		t.Fatalf("monitor not stopped: %v", ev.monitor)
+	}
+}
+
+func TestToneFrequencyAndLevel(t *testing.T) {
+	for _, tc := range []struct{ hz, dbfs float64 }{{400, -20}, {10000, 0}} {
+		buf := make([]byte, 44100*frameBytes/10)
+		if _, err := newTone(tc.hz, tc.dbfs).Read(buf); err != nil {
+			t.Fatal(err)
+		}
+		x := samples(buf)
+		cross, peak := 0, 0.0
+		for i := 2; i < len(x); i += 2 {
+			if (x[i-2] < 0) != (x[i] < 0) {
+				cross++
+			}
+			peak = math.Max(peak, math.Abs(float64(x[i])))
+		}
+		want := int(tc.hz / 5) // two crossings per cycle in 100 ms
+		if cross < want-want/20-2 || cross > want+want/20+2 {
+			t.Errorf("%v Hz: %d crossings, want ~%d", tc.hz, cross, want)
+		}
+		if db := 20 * math.Log10(peak/32767); math.Abs(db-tc.dbfs) > 0.2 {
+			t.Errorf("%v Hz: level %.2f dBFS", tc.hz, db)
+		}
+	}
+	// Above full scale the tone clips instead of wrapping around.
+	buf := make([]byte, 441*frameBytes)
+	_, _ = newTone(1000, 6).Read(buf)
+	x := samples(buf)
+	top := int16(0)
+	for i := 2; i < len(x); i += 2 {
+		top = max(top, x[i])
+		if d := int(x[i]) - int(x[i-2]); d > 20000 || d < -20000 {
+			t.Fatalf("wrap-around at %d: %d -> %d", i, x[i-2], x[i])
+		}
+	}
+	if top != math.MaxInt16 {
+		t.Errorf("peak %d, want clipping at full scale", top)
+	}
+}
+
+func TestRendererTrimAndFades(t *testing.T) {
+	ramp := filepath.Join(t.TempDir(), "ramp.wav")
+	if err := testaudio.WriteWAV(ramp, 44100, 2, 22050, func(i, _ int) int32 { return int32(i) }); err != nil {
+		t.Fatal(err)
+	}
+	flat := track(t, 22050, 10000)
+	r, err := NewRenderer([]Item{
+		{ID: "r", Path: ramp, TrimStartMs: 100, TrimEndMs: 100},
+		{ID: "f", Path: flat, TrimStartMs: 50, FadeInMs: 50, FadeOutMs: 100},
+	}, 10, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lead, gap := MsToFrames(10), MsToFrames(20)
+	n1, n2 := int64(22050-2*4410), int64(22050-2205)
+	if r.Total() != lead+n1+gap+n2 {
+		t.Fatalf("total %d", r.Total())
+	}
+	if r.TrackStart(1) != lead+n1+gap {
+		t.Fatalf("track 1 start %d", r.TrackStart(1))
+	}
+	if p := r.Locate(lead + n1 - 1); p.Index != 0 || !p.InTrack || p.OffsetMs != FramesToMs(n1-1) {
+		t.Fatalf("locate end of 0: %+v", p)
+	}
+	if p := r.Locate(lead + n1); p.Index != 0 || p.InTrack {
+		t.Fatalf("locate gap: %+v", p)
+	}
+	all := readAll(t, r.Open(0))
+	at := func(frame int64) int16 { return all[2*frame] }
+	if at(lead) != 4410 || at(lead+n1-1) != 4410+int16(n1)-1 {
+		t.Fatalf("trimmed range %d..%d", at(lead), at(lead+n1-1))
+	}
+	s2 := lead + n1 + gap
+	fi, fo := MsToFrames(50), MsToFrames(100)
+	abs := func(v int16) int16 { return max(v, -v) }
+	if abs(at(s2)) > 1 || abs(at(s2+n2-1)) > 1 {
+		t.Fatalf("fade endpoints %d %d", at(s2), at(s2+n2-1))
+	}
+	if v := at(s2 + fi/2); abs(v-5000) > 5 {
+		t.Fatalf("fade-in midpoint %d", v)
+	}
+	if v := at(s2 + fi); v != 10000 {
+		t.Fatalf("after fade-in %d", v)
+	}
+	if v := at(s2 + n2 - fo - 1); v != 10000 {
+		t.Fatalf("before fade-out %d", v)
+	}
+	if v := at(s2 + n2 - fo/2); abs(v-5000) > 5 {
+		t.Fatalf("fade-out midpoint %d", v)
+	}
+	// Seeking into a fade gives the same samples as playing through.
+	for _, pos := range []int64{s2 + 123, s2 + n2 - fo + 77} {
+		rd := r.Open(pos)
+		buf := make([]byte, 8*frameBytes)
+		if _, err := io.ReadFull(rd, buf); err != nil {
+			t.Fatal(err)
+		}
+		rd.Close()
+		for j, v := range samples(buf) {
+			if j%2 == 0 && abs(v-at(pos+int64(j/2))) > 2 {
+				t.Fatalf("seek %d frame %d: %d vs %d", pos, j/2, v, at(pos+int64(j/2)))
+			}
+		}
 	}
 }

@@ -47,6 +47,8 @@ func main() {
 		OnBeforeClose:    app.beforeClose,
 		Menu:             app.buildMenu(),
 		Bind:             []interface{}{app},
+		// Files dropped from the OS import onto the board (OnFileDrop).
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		// Setting Linux options replaces Wails' defaults, so the GPU policy it
 		// would otherwise pick is kept explicitly.
 		Linux: &linux.Options{Icon: icon, WebviewGpuPolicy: linux.WebviewGpuPolicyNever},

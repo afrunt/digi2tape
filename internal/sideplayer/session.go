@@ -123,9 +123,9 @@ func (s *Session) Play(kind Kind, r *Renderer, pos int64, mainDev string) error 
 	return s.start(kind, r, r.Open(pos), pos, mainDev)
 }
 
-// PlayTone plays the calibration tone until Stop.
-func (s *Session) PlayTone(mainDev string) error {
-	return s.start(KindTone, nil, &toneReader{}, 0, mainDev)
+// PlayTone plays a hz sine at dbfs until Stop.
+func (s *Session) PlayTone(mainDev string, hz, dbfs float64) error {
+	return s.start(KindTone, nil, newTone(hz, dbfs), 0, mainDev)
 }
 
 // SetTrackID records which track a preview plays, for State.

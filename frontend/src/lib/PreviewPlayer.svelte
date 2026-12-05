@@ -21,7 +21,7 @@
   const live = $derived(!!ui.preview && st?.kind === 'preview' && st.trackId === ui.preview)
   const paused = $derived(live && !!st?.paused)
   const posMs = $derived(live ? st!.posMs : 0)
-  const totalMs = $derived(live ? st!.totalMs : (tr?.durationMs ?? 0))
+  const totalMs = $derived(live ? st!.totalMs : (tr?.playMs ?? 0))
 
   // Board order: cassettes in order, side A then B, then Unassigned.
   const order = $derived.by(() => {

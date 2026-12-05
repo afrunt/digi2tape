@@ -1,10 +1,10 @@
 import { t } from './i18n.svelte'
 import { ClipboardGetText, EventsOn } from '../../wailsjs/runtime/runtime'
-import { main, scan } from '../../wailsjs/go/models'
-import { ImportCandidates, PreviewTrack, StopSide } from '../../wailsjs/go/main/App'
+import { main, project, scan } from '../../wailsjs/go/models'
+import { ImportCandidates, PreviewTrack, StopSide, TrimSilence } from '../../wailsjs/go/main/App'
 
 export interface JobProgress {
-  kind: 'import' | 'saveAs'
+  kind: 'import' | 'saveAs' | 'trim'
   done: number
   total: number
   label: string
@@ -40,12 +40,16 @@ export const ui = $state({
   ask: null as AskRequest | null,
   project: null as main.ProjectView | null,
   error: '',
-  // Import or Save As progress; null when no such job runs.
+  // Import, Save As or Trim silence progress; null when no such job runs.
   job: null as JobProgress | null,
   saveAsOpen: false,
   // Candidates waiting in the import dialog, or null.
   importing: null as scan.Candidate[] | null,
+  // Side the pending import was dropped on; null places tracks as usual.
+  importTarget: null as project.Location | null,
   normalizeOpen: false,
+  // Track open in the trim dialog, or ''.
+  trim: '',
   exportOpen: false,
   timingOpen: false,
   // Side shown in the record window, or null.
@@ -98,6 +102,8 @@ export function wireEvents() {
   EventsOn('menu:close', () => hooks.close?.())
   EventsOn('menu:importFiles', () => hooks.importFiles?.())
   EventsOn('menu:importFolder', () => hooks.importFolder?.())
+  EventsOn('menu:redistribute', () => hooks.redistribute?.())
+  EventsOn('menu:export', () => hooks.exportTracks?.())
   EventsOn('menu:undo', () => stepEdit(true))
   EventsOn('menu:redo', () => stepEdit(false))
   EventsOn('menu:cut', () => document.execCommand('cut'))
@@ -117,16 +123,34 @@ export function wireEvents() {
   })
 }
 
-// previewTrack starts listening to a track; any running preview is replaced.
-export async function previewTrack(id: string): Promise<boolean> {
+// previewTrack starts listening to a track from fromMs into its play range;
+// any running preview is replaced. A trim overrides the saved one.
+export async function previewTrack(id: string, fromMs = 0, trim: project.Trim | null = null): Promise<boolean> {
   try {
-    await PreviewTrack(id)
+    // A null trim is accepted by the Go *Trim parameter.
+    await PreviewTrack(id, fromMs, trim as project.Trim)
     ui.preview = id
     ui.lastPreview = id
     return true
   } catch (e) {
     ui.error = errText(e)
     return false
+  }
+}
+
+// runTrimSilence trims the leading and trailing silence of the tracks in the
+// background. Skipped tracks and a cancel are reported as notices.
+export async function runTrimSilence(ids: string[]) {
+  ui.job = { kind: 'trim', done: 0, total: ids.length, label: '' }
+  try {
+    const r = await TrimSilence(ids)
+    ui.project = r.project
+    ui.error = ''
+    ui.notices = [...ui.notices, t('trim.done', { count: r.trimmed }), ...r.messages]
+  } catch (e) {
+    ui.error = errText(e)
+  } finally {
+    ui.job = null
   }
 }
 
@@ -145,9 +169,11 @@ export const hooks: {
   importFolder: (() => void) | null
   undo: (() => void) | null
   redo: (() => void) | null
+  redistribute: (() => void) | null
+  exportTracks: (() => void) | null
   // Called when a preview plays to its end.
   previewFinished: (() => void) | null
-} = { newProject: null, openProject: null, save: null, close: null, importFiles: null, importFolder: null, undo: null, redo: null, previewFinished: null }
+} = { newProject: null, openProject: null, save: null, close: null, importFiles: null, importFolder: null, undo: null, redo: null, redistribute: null, exportTracks: null, previewFinished: null }
 
 const typedInputs = new Set(['text', 'search', 'number', 'email', 'url', 'tel', 'password'])
 
@@ -241,7 +267,8 @@ export function formatGain(db: number): string {
 export async function runImport(cands: scan.Candidate[]): Promise<boolean> {
   ui.job = { kind: 'import', done: 0, total: 1, label: '' }
   try {
-    const r = await ImportCandidates(cands)
+    // A null target is accepted by the Go *Location parameter.
+    const r = await ImportCandidates(cands, ui.importTarget as project.Location)
     ui.project = r.project
     ui.error = ''
     ui.notices = [...ui.notices, ...r.messages]

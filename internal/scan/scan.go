@@ -13,6 +13,7 @@ import (
 	"github.com/afrunt/digi2tape/internal/convert"
 	"github.com/afrunt/digi2tape/internal/cue"
 	"github.com/afrunt/digi2tape/internal/i18n"
+	"github.com/afrunt/digi2tape/internal/playlist"
 )
 
 // Exts are the recognised file extensions.
@@ -34,6 +35,15 @@ type Candidate struct {
 	// Group is the folder the candidate was found in, for display.
 	Group string `json:"group"`
 	Error string `json:"error"`
+	// Playlist is the playlist the candidate came from; Order keeps its
+	// position there.
+	Playlist string `json:"playlist"`
+	Order    int    `json:"order"`
+	// InProject marks a source that the open project already holds.
+	InProject bool `json:"inProject"`
+	// Folder marks a scan that included a folder, which always goes through
+	// the import picker.
+	Folder bool `json:"folder"`
 }
 
 func supported(name string) bool {
@@ -98,10 +108,27 @@ func Collect(ctx context.Context, paths []string) ([]string, error) {
 // Scan returns the candidates found in paths, ordered by folder, then tag
 // track number, then natural file name. Audio files referenced by a cue
 // sheet are listed only through the sheet.
+//
+// Playlists given directly in paths list their entries in playlist order;
+// a folder walk never reads playlists.
 func Scan(ctx context.Context, paths []string) ([]Candidate, error) {
-	files, err := Collect(ctx, paths)
+	var lists, rest []string
+	for _, p := range paths {
+		if playlist.Is(p) {
+			lists = append(lists, p)
+		} else {
+			rest = append(rest, p)
+		}
+	}
+	files, err := Collect(ctx, rest)
 	if err != nil {
 		return nil, err
+	}
+	folder := false
+	for _, p := range rest {
+		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+			folder = true
+		}
 	}
 	var cues, audio []string
 	for _, f := range files {
@@ -144,8 +171,65 @@ func Scan(ctx context.Context, paths []string) ([]Candidate, error) {
 		}
 		out = append(out, plain(a))
 	}
+	for _, pl := range lists {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		out = append(out, fromPlaylist(pl)...)
+	}
+	for i := range out {
+		out[i].Folder = folder
+	}
 	sortCandidates(out)
 	return out, nil
+}
+
+// fromPlaylist lists the entries of a playlist in order.
+func fromPlaylist(pl string) []Candidate {
+	l, err := playlist.Load(pl)
+	if err != nil {
+		return []Candidate{{Key: pl, Path: pl, Title: base(pl), Group: pl, Playlist: pl, Error: err.Error()}}
+	}
+	var out []Candidate
+	add := func(cs ...Candidate) {
+		for _, c := range cs {
+			c.Key = pl + "|" + strconv.Itoa(len(out)) + "|" + c.Key
+			c.Group, c.Playlist, c.Order = pl, pl, len(out)
+			out = append(out, c)
+		}
+	}
+	for _, e := range l.Paths {
+		if _, err := os.Stat(e); err != nil {
+			add(Candidate{Key: e, Path: e, Title: base(e), Error: i18n.T("cue.fileMissing", e)})
+			continue
+		}
+		switch ext := strings.ToLower(filepath.Ext(e)); {
+		case ext == ".cue":
+			sh, err := cue.Load(e)
+			if err != nil {
+				add(Candidate{Key: e, Path: e, CuePath: e, Title: base(e), Error: err.Error()})
+				continue
+			}
+			add(fromSheet(sh, e)...)
+		case ext == ".flac":
+			if sh, err := cue.Embedded(e); err == nil && sh != nil {
+				add(fromSheet(sh, e)...)
+			} else {
+				add(plain(e))
+			}
+		case supported(e):
+			add(plain(e))
+		default:
+			add(Candidate{Key: e, Path: e, Title: base(e), Error: convert.ErrUnsupported.Error()})
+		}
+	}
+	if l.Skipped > 0 {
+		add(Candidate{Key: "skipped", Path: pl, Title: base(pl), Error: i18n.T("playlist.skipped", l.Skipped)})
+	}
+	if len(out) == 0 {
+		add(Candidate{Key: pl, Path: pl, Title: base(pl), Error: i18n.T("playlist.empty")})
+	}
+	return out
 }
 
 func base(p string) string { return strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)) }
@@ -224,6 +308,9 @@ func fromSheet(sh *cue.Sheet, src string) []Candidate {
 func sortCandidates(cs []Candidate) {
 	sort.SliceStable(cs, func(i, j int) bool {
 		a, b := cs[i], cs[j]
+		if a.Playlist != "" && a.Playlist == b.Playlist {
+			return a.Order < b.Order
+		}
 		if a.Group != b.Group {
 			return Natural(a.Group, b.Group)
 		}

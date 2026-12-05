@@ -62,9 +62,8 @@ type Cassette struct {
 // tracks are left out but keep their board number; "" when there are none.
 func Render(cassettes []Cassette, o Options) string {
 	o = o.Normalize()
-	width := padWidth(cassettes, o.Numbering)
+	entries := Entries(cassettes, o)
 	var b strings.Builder
-	n := 0
 	for i, c := range cassettes {
 		if len(c.A) == 0 && len(c.B) == 0 {
 			continue
@@ -81,28 +80,68 @@ func Render(cassettes []Cassette, o Options) string {
 			a, bs := seconds(c.A), seconds(c.B)
 			fmt.Fprintf(&b, "Length: %d\nDuration: %s\nSides: %s/%s\n\n", c.Minutes, hhmmss(a+bs), hhmmss(a), hhmmss(bs))
 		}
-		for si, side := range [][]Track{c.A, c.B} {
+		for si := range 2 {
 			if si == 1 {
 				b.WriteString("\n")
 			}
 			b.WriteString([]string{"Side A\n", "Side B\n"}[si])
-			if o.Numbering == NumberPerSide {
-				n = 0
-			}
-			for _, t := range side {
-				n++
-				if o.TrackNumbers {
-					fmt.Fprintf(&b, "%0*d. ", width, n)
+			for _, e := range entries[i][si] {
+				if e.Number != "" {
+					b.WriteString(e.Number + ". ")
 				}
-				if o.TrackDurations {
-					b.WriteString(mss(t.DurationMs/1000) + ". ")
+				if e.Duration != "" {
+					b.WriteString(e.Duration + ". ")
 				}
-				b.WriteString(label(t, o.IncludeArtist) + "\n")
+				b.WriteString(e.Text + "\n")
 			}
 		}
 	}
 	return strings.TrimSuffix(b.String(), "\n")
 }
+
+// Entry is one formatted track line. Number and Duration are "" when the
+// options leave them out.
+type Entry struct {
+	Number   string
+	Duration string
+	Text     string
+}
+
+// Entries formats every track by the options, per cassette and side (A, B),
+// numbered as Render numbers them.
+func Entries(cassettes []Cassette, o Options) [][2][]Entry {
+	o = o.Normalize()
+	width := padWidth(cassettes, o.Numbering)
+	out := make([][2][]Entry, len(cassettes))
+	n := 0
+	for i, c := range cassettes {
+		for si, side := range [][]Track{c.A, c.B} {
+			if o.Numbering == NumberPerSide {
+				n = 0
+			}
+			es := make([]Entry, 0, len(side))
+			for _, t := range side {
+				n++
+				e := Entry{Text: label(t, o.IncludeArtist)}
+				if o.TrackNumbers {
+					e.Number = fmt.Sprintf("%0*d", width, n)
+				}
+				if o.TrackDurations {
+					e.Duration = mss(t.DurationMs / 1000)
+				}
+				es = append(es, e)
+			}
+			out[i][si] = es
+		}
+	}
+	return out
+}
+
+// SideSeconds sums whole seconds per track, matching the track lines.
+func SideSeconds(side []Track) int64 { return seconds(side) }
+
+// MSS formats seconds as m:ss.
+func MSS(sec int64) string { return mss(sec) }
 
 // padWidth is the number width: at least 2 digits, wide enough for the
 // largest number printed.

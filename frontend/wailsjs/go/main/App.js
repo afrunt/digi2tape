@@ -42,12 +42,20 @@ export function CurrentProject() {
   return window['go']['main']['App']['CurrentProject']();
 }
 
+export function DetectSilence(arg1) {
+  return window['go']['main']['App']['DetectSilence'](arg1);
+}
+
 export function DiscardChanges() {
   return window['go']['main']['App']['DiscardChanges']();
 }
 
 export function ExportText(arg1) {
   return window['go']['main']['App']['ExportText'](arg1);
+}
+
+export function FillSide(arg1, arg2) {
+  return window['go']['main']['App']['FillSide'](arg1, arg2);
 }
 
 export function GetNormalizeLimits() {
@@ -58,8 +66,12 @@ export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
 
-export function ImportCandidates(arg1) {
-  return window['go']['main']['App']['ImportCandidates'](arg1);
+export function ImportCandidates(arg1, arg2) {
+  return window['go']['main']['App']['ImportCandidates'](arg1, arg2);
+}
+
+export function JCardHTML(arg1) {
+  return window['go']['main']['App']['JCardHTML'](arg1);
 }
 
 export function MarkSideRecorded(arg1, arg2, arg3) {
@@ -68,6 +80,14 @@ export function MarkSideRecorded(arg1, arg2, arg3) {
 
 export function MoveTrack(arg1, arg2) {
   return window['go']['main']['App']['MoveTrack'](arg1, arg2);
+}
+
+export function MoveTracks(arg1, arg2) {
+  return window['go']['main']['App']['MoveTracks'](arg1, arg2);
+}
+
+export function OpenFile(arg1) {
+  return window['go']['main']['App']['OpenFile'](arg1);
 }
 
 export function OpenProject(arg1) {
@@ -82,16 +102,16 @@ export function PlaySide(arg1, arg2, arg3) {
   return window['go']['main']['App']['PlaySide'](arg1, arg2, arg3);
 }
 
-export function PlayTone() {
-  return window['go']['main']['App']['PlayTone']();
+export function PlayTone(arg1, arg2) {
+  return window['go']['main']['App']['PlayTone'](arg1, arg2);
 }
 
 export function PlaybackDevices() {
   return window['go']['main']['App']['PlaybackDevices']();
 }
 
-export function PreviewTrack(arg1) {
-  return window['go']['main']['App']['PreviewTrack'](arg1);
+export function PreviewTrack(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PreviewTrack'](arg1, arg2, arg3);
 }
 
 export function RecentProjects() {
@@ -118,12 +138,20 @@ export function RemoveTrack(arg1) {
   return window['go']['main']['App']['RemoveTrack'](arg1);
 }
 
+export function RemoveTracks(arg1) {
+  return window['go']['main']['App']['RemoveTracks'](arg1);
+}
+
 export function ResumeSide() {
   return window['go']['main']['App']['ResumeSide']();
 }
 
 export function SaveExportText(arg1) {
   return window['go']['main']['App']['SaveExportText'](arg1);
+}
+
+export function SaveJCard(arg1) {
+  return window['go']['main']['App']['SaveJCard'](arg1);
 }
 
 export function SaveProject() {
@@ -140,6 +168,10 @@ export function ScanSources(arg1) {
 
 export function SeekSide(arg1) {
   return window['go']['main']['App']['SeekSide'](arg1);
+}
+
+export function SetCalibration(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetCalibration'](arg1, arg2, arg3);
 }
 
 export function SetCassetteLabel(arg1, arg2) {
@@ -202,12 +234,20 @@ export function SetTrackMeta(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetTrackMeta'](arg1, arg2, arg3);
 }
 
+export function SetTrackTrim(arg1, arg2) {
+  return window['go']['main']['App']['SetTrackTrim'](arg1, arg2);
+}
+
 export function SetUnassignedCollapsed(arg1) {
   return window['go']['main']['App']['SetUnassignedCollapsed'](arg1);
 }
 
 export function SideState() {
   return window['go']['main']['App']['SideState']();
+}
+
+export function SortList(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SortList'](arg1, arg2, arg3, arg4);
 }
 
 export function StopSide() {
@@ -222,8 +262,16 @@ export function TapeTypes() {
   return window['go']['main']['App']['TapeTypes']();
 }
 
+export function TrimSilence(arg1) {
+  return window['go']['main']['App']['TrimSilence'](arg1);
+}
+
 export function UnassignTrack(arg1) {
   return window['go']['main']['App']['UnassignTrack'](arg1);
+}
+
+export function UnassignTracks(arg1) {
+  return window['go']['main']['App']['UnassignTracks'](arg1);
 }
 
 export function Undo() {

@@ -102,3 +102,57 @@ func TestScanMissingCueFile(t *testing.T) {
 		t.Fatalf("%+v", cs)
 	}
 }
+
+func TestScanPlaylistKeepsOrder(t *testing.T) {
+	dir := t.TempDir()
+	sine := testaudio.Sine(44100, 440, 0.3)
+	if err := os.MkdirAll(filepath.Join(dir, "m"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"a.wav", "b.wav", "c.wav"} {
+		if err := testaudio.WriteWAV(filepath.Join(dir, "m", n), 44100, 2, 4410, sine); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl := filepath.Join(dir, "mix.m3u")
+	write(t, pl, "#EXTM3U\nm/c.wav\nm/a.wav\nm/gone.wav\nhttp://x/y\nm/b.wav\n")
+	cs, err := Scan(context.Background(), []string{pl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range cs {
+		got = append(got, c.Title)
+		if c.Playlist != pl {
+			t.Errorf("%s: playlist %q", c.Title, c.Playlist)
+		}
+	}
+	want := []string{"c", "a", "gone", "b", "mix"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v want %v", got, want)
+		}
+	}
+	if cs[2].Error == "" || cs[4].Error == "" || cs[0].Error != "" {
+		t.Fatalf("errors: %+v", cs)
+	}
+}
+
+func TestScanFolderIgnoresPlaylists(t *testing.T) {
+	dir := t.TempDir()
+	sine := testaudio.Sine(44100, 440, 0.3)
+	if err := testaudio.WriteWAV(filepath.Join(dir, "a.wav"), 44100, 2, 4410, sine); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "all.m3u"), "a.wav\n")
+	cs, err := Scan(context.Background(), []string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cs) != 1 || cs[0].Playlist != "" || !cs[0].Folder {
+		t.Fatalf("got %+v", cs)
+	}
+}

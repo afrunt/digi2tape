@@ -34,6 +34,12 @@ func (l Layout) Find(trackID string) (Location, bool) {
 	return Location{}, false
 }
 
+// List returns the track list at a location (cassetteID "" is Unassigned)
+// and its side, nil for Unassigned.
+func (l *Layout) List(cassetteID, side string) (*[]string, *Side, error) {
+	return l.list(cassetteID, side)
+}
+
 // list returns the track list at loc (ignoring Index) and its side for lock checks.
 func (l *Layout) list(cassetteID, side string) (*[]string, *Side, error) {
 	if cassetteID == "" {
@@ -176,6 +182,133 @@ func (l *Layout) RemoveTrack(trackID string) error {
 	return nil
 }
 
+// boardOrder returns the locations of ids in board order (Unassigned first,
+// then cassettes in order, A before B), failing on an unknown or repeated id.
+func (l *Layout) boardOrder(ids []string) ([]string, map[string]Location, error) {
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	locs := map[string]Location{}
+	var out []string
+	visit := func(cassetteID, side string, list []string) {
+		for i, id := range list {
+			if want[id] {
+				if _, dup := locs[id]; !dup {
+					out = append(out, id)
+				}
+				locs[id] = Location{CassetteID: cassetteID, Side: side, Index: i}
+			}
+		}
+	}
+	visit("", "", l.Unassigned)
+	for _, c := range l.Cassettes {
+		for _, k := range SideKeys {
+			visit(c.ID, k, c.Side(k).TrackIDs)
+		}
+	}
+	if len(out) != len(want) {
+		return nil, nil, i18n.New("project.unknownTrack")
+	}
+	return out, locs, nil
+}
+
+// MoveTracks moves several tracks to one location, keeping their board
+// order. to.Index is a position in the target list after the moved tracks
+// are taken out of it; -1 or out of range appends. Aside rules follow
+// MoveTrack; any locked source or target side refuses the whole move.
+func (l *Layout) MoveTracks(ids []string, to Location) error {
+	order, locs, err := l.boardOrder(ids)
+	if err != nil {
+		return err
+	}
+	if len(order) == 0 {
+		return nil
+	}
+	dst, dstSide, err := l.list(to.CassetteID, to.Side)
+	if err != nil {
+		return err
+	}
+	if dstSide != nil && dstSide.Locked {
+		return i18n.New("project.sideLocked", to.Side)
+	}
+	moving := map[string]bool{}
+	for _, id := range order {
+		from := locs[id]
+		_, side, err := l.list(from.CassetteID, from.Side)
+		if err != nil {
+			return err
+		}
+		if side != nil && side.Locked {
+			return i18n.New("project.sideLocked", from.Side)
+		}
+		moving[id] = true
+	}
+	drop := func(list *[]string) { *list = slices.DeleteFunc(*list, func(id string) bool { return moving[id] }) }
+	drop(&l.Unassigned)
+	for i := range l.Cassettes {
+		for _, k := range SideKeys {
+			drop(&l.Cassettes[i].Side(k).TrackIDs)
+		}
+	}
+	idx := to.Index
+	if idx < 0 || idx > len(*dst) {
+		idx = len(*dst)
+	}
+	*dst = slices.Insert(*dst, idx, order...)
+	for _, id := range order {
+		if t := l.Track(id); t != nil {
+			switch {
+			case to.CassetteID != "":
+				t.Aside = false
+			case locs[id].CassetteID != "":
+				t.Aside = true
+			}
+		}
+	}
+	return nil
+}
+
+// UnassignTracks sets aside every listed track that is on a side; tracks
+// already in Unassigned stay where they are.
+func (l *Layout) UnassignTracks(ids []string) error {
+	order, locs, err := l.boardOrder(ids)
+	if err != nil {
+		return err
+	}
+	var onSide []string
+	for _, id := range order {
+		if locs[id].CassetteID != "" {
+			onSide = append(onSide, id)
+		}
+	}
+	if len(onSide) == 0 {
+		return i18n.New("project.notOnSide")
+	}
+	return l.MoveTracks(onSide, Location{Index: -1})
+}
+
+// RemoveTracks deletes several tracks; a locked side refuses the whole removal.
+func (l *Layout) RemoveTracks(ids []string) error {
+	order, locs, err := l.boardOrder(ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range order {
+		if from := locs[id]; from.CassetteID != "" {
+			if _, side, _ := l.list(from.CassetteID, from.Side); side != nil && side.Locked {
+				return i18n.New("project.sideLocked", from.Side)
+			}
+		}
+	}
+	for _, id := range order {
+		if err := l.RemoveTrack(id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SetTrackMeta edits a track's title and artist.
 func (l *Layout) SetTrackMeta(trackID, title, artist string) error {
 	t := l.Track(trackID)
@@ -190,6 +323,41 @@ func (l *Layout) SetTrackMeta(trackID, title, artist string) error {
 		return err
 	}
 	t.Title, t.Artist = title, artist
+	return nil
+}
+
+// SetTrackTrim sets a track's trim and fades. It is refused on a locked side,
+// because it changes the side's length.
+func (l *Layout) SetTrackTrim(trackID string, tr Trim) error {
+	t := l.Track(trackID)
+	if t == nil {
+		return i18n.New("project.unknownTrack")
+	}
+	if loc, ok := l.Find(trackID); ok && loc.CassetteID != "" {
+		if _, s, err := l.list(loc.CassetteID, loc.Side); err == nil && s.Locked {
+			return i18n.New("project.sideLocked", loc.Side)
+		}
+	}
+	if err := tr.Validate(t.DurationMs); err != nil {
+		return err
+	}
+	t.Trim = tr
+	return nil
+}
+
+// Validate checks a trim for a track of durationMs: no negative values, at
+// least MinPlayMs left to play, and fades within the play length.
+func (tr Trim) Validate(durationMs int64) error {
+	if tr.TrimStartMs < 0 || tr.TrimEndMs < 0 || tr.FadeInMs < 0 || tr.FadeOutMs < 0 {
+		return i18n.New("project.trimNegative")
+	}
+	play := durationMs - tr.TrimStartMs - tr.TrimEndMs
+	if play < MinPlayMs {
+		return i18n.New("project.trimTooShort", MinPlayMs/1000)
+	}
+	if tr.FadeInMs+tr.FadeOutMs > play {
+		return i18n.New("project.fadeTooLong")
+	}
 	return nil
 }
 

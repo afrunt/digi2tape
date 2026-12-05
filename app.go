@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -40,6 +42,10 @@ type App struct {
 	proj   *project.Project
 	job    context.CancelFunc // running import or Save As, if any
 	quitOK bool
+	// saved lists the files this session wrote, the only ones OpenFile opens.
+	saved map[string]bool
+	// openFn opens a file with the OS default handler (replaced in tests).
+	openFn func(path string) error
 
 	menuMu      sync.Mutex // guards the menu item pointers
 	projectOnly []*menu.MenuItem
@@ -52,7 +58,7 @@ type sideRef struct {
 
 // Progress is the payload of the "progress" event.
 type Progress struct {
-	Kind  string `json:"kind"` // "import" or "saveAs"
+	Kind  string `json:"kind"` // "import", "saveAs" or "trim"
 	Done  int64  `json:"done"`
 	Total int64  `json:"total"`
 	Label string `json:"label"`
@@ -224,6 +230,17 @@ func (a *App) SetCountdown(on bool, seconds int) error {
 		return i18n.New("app.unsupportedCountdown")
 	}
 	return a.updateSettings(func(s *settings.Settings) { s.CountdownOn, s.CountdownSec = on, seconds })
+}
+
+// SetCalibration stores the calibration tone and the deck output trim.
+func (a *App) SetCalibration(hz, dbfs int, trimDB float64) error {
+	if !slices.Contains(settings.ToneFreqs, hz) || !slices.Contains(settings.ToneLevels, dbfs) {
+		return i18n.New("side.badTone")
+	}
+	if math.IsNaN(trimDB) || trimDB < settings.MinOutputTrimDB || trimDB > settings.MaxOutputTrimDB {
+		return i18n.New("side.badTrim", int(settings.MinOutputTrimDB), int(settings.MaxOutputTrimDB))
+	}
+	return a.updateSettings(func(s *settings.Settings) { s.ToneHz, s.ToneDBFS, s.OutputTrimDB = hz, dbfs, trimDB })
 }
 
 // SetUnassignedCollapsed remembers whether the Unassigned panel is folded.
@@ -503,7 +520,7 @@ func (a *App) rememberFolder(purpose, chosen string, isFile bool) {
 func (a *App) ChooseImportFiles() ([]string, error) {
 	opts := runtime.OpenDialogOptions{
 		Title:   i18n.T("app.dialog.importTitle"),
-		Filters: []runtime.FileFilter{{DisplayName: i18n.T("app.dialog.audioFilter"), Pattern: "*.mp3;*.wav;*.flac;*.ogg;*.cue"}},
+		Filters: []runtime.FileFilter{{DisplayName: i18n.T("app.dialog.audioFilter"), Pattern: "*.mp3;*.wav;*.flac;*.ogg;*.cue;*.m3u;*.m3u8;*.pls"}},
 	}
 	if d := a.settings.Load().StartFolder(settings.FolderImport); d != "" {
 		if fi, err := os.Stat(d); err == nil && fi.IsDir() {
@@ -562,6 +579,11 @@ func (a *App) buildMenu() *menu.Menu {
 	items = append(items,
 		file.AddText(i18n.T("app.menu.importFiles"), keys.CmdOrCtrl("i"), emit("menu:importFiles")),
 		file.AddText(i18n.T("app.menu.importFolder"), keys.Combo("i", keys.CmdOrCtrlKey, keys.ShiftKey), emit("menu:importFolder")),
+	)
+	file.AddSeparator()
+	items = append(items,
+		file.AddText(i18n.T("app.menu.redistribute"), keys.Combo("r", keys.CmdOrCtrlKey, keys.ShiftKey), emit("menu:redistribute")),
+		file.AddText(i18n.T("app.menu.export"), keys.CmdOrCtrl("e"), emit("menu:export")),
 	)
 	for _, it := range items {
 		it.Disabled = !open
