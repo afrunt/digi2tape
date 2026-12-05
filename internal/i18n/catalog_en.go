@@ -9,6 +9,8 @@ var en = map[string]string{
 	"app.waitForTheCurrentOperation": "wait for the current operation to finish",
 	"app.stopPlaybackFirst":          "stop the side playback first",
 	"app.couldNotOpenTheFile":        "could not open the file manager: %w",
+	"app.dialog.exportTitle":         "Export the track list",
+	"app.dialog.textFilter":          "Text (*.txt)",
 	"app.dialog.importTitle":         "Import audio files",
 	"app.dialog.importFolderTitle":   "Import a folder with music",
 	"app.dialog.audioFilter":         "Audio (*.mp3, *.wav, *.flac, *.ogg, *.cue)",

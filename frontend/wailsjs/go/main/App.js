@@ -46,6 +46,10 @@ export function DiscardChanges() {
   return window['go']['main']['App']['DiscardChanges']();
 }
 
+export function ExportText(arg1) {
+  return window['go']['main']['App']['ExportText'](arg1);
+}
+
 export function GetNormalizeLimits() {
   return window['go']['main']['App']['GetNormalizeLimits']();
 }
@@ -116,6 +120,10 @@ export function RemoveTrack(arg1) {
 
 export function ResumeSide() {
   return window['go']['main']['App']['ResumeSide']();
+}
+
+export function SaveExportText(arg1) {
+  return window['go']['main']['App']['SaveExportText'](arg1);
 }
 
 export function SaveProject() {

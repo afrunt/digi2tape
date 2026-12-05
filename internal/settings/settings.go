@@ -6,6 +6,7 @@ import (
 
 	"github.com/afrunt/digi2tape/internal/appdata"
 	"github.com/afrunt/digi2tape/internal/tape"
+	"github.com/afrunt/digi2tape/internal/tracklist"
 )
 
 const fileName = "settings.json"
@@ -54,6 +55,8 @@ type Settings struct {
 	CountdownSec int `json:"countdownSec"`
 	// UnassignedCollapsed keeps the Unassigned panel folded to a strip.
 	UnassignedCollapsed bool `json:"unassignedCollapsed,omitempty"`
+	// Export holds the last options of the text export.
+	Export tracklist.Options `json:"export"`
 }
 
 // Folder picker purposes.
@@ -137,7 +140,7 @@ func Visible(r Rect, screenWidths []int, maxHeight int) bool {
 
 // Defaults are used when nothing valid is stored.
 func Defaults() Settings {
-	return Settings{Language: "en", Theme: "dark", FontScale: 100, DefaultTape: tape.C90, CountdownSec: DefaultCountdownSec}
+	return Settings{Language: "en", Theme: "dark", FontScale: 100, DefaultTape: tape.C90, CountdownSec: DefaultCountdownSec, Export: tracklist.Defaults()}
 }
 
 // Normalize replaces unsupported values with defaults.
@@ -160,6 +163,7 @@ func (s Settings) Normalize() Settings {
 	if s.CountdownSec < MinCountdownSec || s.CountdownSec > MaxCountdownSec {
 		s.CountdownSec = d.CountdownSec
 	}
+	s.Export = s.Export.Normalize()
 	return s
 }
 

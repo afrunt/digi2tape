@@ -514,6 +514,7 @@
   <button onclick={() => (ui.normalizeOpen = true)} disabled={blocked || allTracks === 0}>
     {t('board.normalize')}{p.normalize.enabled ? ` · ${p.normalize.targetLufs} LUFS` : ''}
   </button>
+  <button onclick={() => (ui.exportOpen = true)} disabled={blocked || p.cassettes.length === 0}>{t('board.export')}</button>
   <div class="grow"></div>
   <span class="muted">{t('board.summary', { tracks: allTracks, time: formatDuration(p.totalMs), cassettes: p.cassettes.length })}</span>
 </div>

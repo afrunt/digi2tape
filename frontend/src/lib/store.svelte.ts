@@ -46,6 +46,7 @@ export const ui = $state({
   // Candidates waiting in the import dialog, or null.
   importing: null as scan.Candidate[] | null,
   normalizeOpen: false,
+  exportOpen: false,
   timingOpen: false,
   // Side shown in the record window, or null.
   record: null as { cassetteId: string; side: 'A' | 'B' } | null,

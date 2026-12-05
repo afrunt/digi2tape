@@ -9,6 +9,8 @@ var uk = map[string]string{
 	"app.waitForTheCurrentOperation": "дочекайтеся завершення поточної операції",
 	"app.stopPlaybackFirst":          "спершу зупиніть відтворення сторони",
 	"app.couldNotOpenTheFile":        "не вдалося відкрити файловий менеджер: %w",
+	"app.dialog.exportTitle":         "Експорт списку треків",
+	"app.dialog.textFilter":          "Текст (*.txt)",
 	"app.dialog.importTitle":         "Імпорт аудіофайлів",
 	"app.dialog.importFolderTitle":   "Імпорт теки з музикою",
 	"app.dialog.audioFilter":         "Аудіо (*.mp3, *.wav, *.flac, *.ogg, *.cue)",

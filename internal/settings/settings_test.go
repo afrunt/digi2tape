@@ -8,6 +8,7 @@ import (
 
 	"github.com/afrunt/digi2tape/internal/appdata"
 	"github.com/afrunt/digi2tape/internal/tape"
+	"github.com/afrunt/digi2tape/internal/tracklist"
 )
 
 func TestLoadMissingAndCorruptFallBackToDefaults(t *testing.T) {
@@ -26,7 +27,7 @@ func TestLoadMissingAndCorruptFallBackToDefaults(t *testing.T) {
 func TestSaveLoadRoundTripAndNormalize(t *testing.T) {
 	dir := appdata.Dir{Path: filepath.Join(t.TempDir(), ".digi2tape")}
 	st := NewStore(dir)
-	in := Settings{OutputDeviceName: "USB Audio", MonitorDeviceName: "Headphones", PreviewDeviceName: "Speakers", Language: "uk", Theme: "light", FontScale: 120, DefaultTape: tape.C60, LastImportDir: "/m", CountdownOn: true, CountdownSec: 12, UnassignedCollapsed: true}
+	in := Settings{OutputDeviceName: "USB Audio", MonitorDeviceName: "Headphones", PreviewDeviceName: "Speakers", Language: "uk", Theme: "light", FontScale: 120, DefaultTape: tape.C60, LastImportDir: "/m", CountdownOn: true, CountdownSec: 12, UnassignedCollapsed: true, Export: tracklist.Options{IncludeArtist: true, Numbering: tracklist.NumberPerSide, Labels: true}}
 	if err := st.Save(in); err != nil {
 		t.Fatal(err)
 	}
@@ -34,8 +35,18 @@ func TestSaveLoadRoundTripAndNormalize(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 	_ = st.Save(Settings{Language: "fr", Theme: "blue", FontScale: 300, DefaultTape: "C120", CountdownSec: 31})
-	if got := st.Load(); got.Language != "en" || got.Theme != "dark" || got.FontScale != 150 || got.DefaultTape != tape.C90 || got.CountdownSec != DefaultCountdownSec {
+	if got := st.Load(); got.Language != "en" || got.Theme != "dark" || got.FontScale != 150 || got.DefaultTape != tape.C90 || got.CountdownSec != DefaultCountdownSec || got.Export.Numbering != tracklist.NumberContinuous {
 		t.Fatalf("not normalized: %+v", got)
+	}
+}
+
+func TestLoadOldExportOptionsKeepsTrackDurations(t *testing.T) {
+	dir := appdata.Dir{Path: filepath.Join(t.TempDir(), ".digi2tape")}
+	_ = dir.Ensure()
+	_ = os.WriteFile(dir.File("settings.json"), []byte(`{"export":{"includeArtist":true,"numbering":"perSide","header":false,"labels":true}}`), 0o600)
+	got := NewStore(dir).Load().Export
+	if !got.TrackDurations || !got.TrackNumbers || !got.IncludeArtist || got.Header {
+		t.Fatalf("export: %+v", got)
 	}
 }
 

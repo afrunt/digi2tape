@@ -566,6 +566,7 @@ export namespace settings {
 	    countdownOn: boolean;
 	    countdownSec: number;
 	    unassignedCollapsed?: boolean;
+	    export: tracklist.Options;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -586,6 +587,7 @@ export namespace settings {
 	        this.countdownOn = source["countdownOn"];
 	        this.countdownSec = source["countdownSec"];
 	        this.unassignedCollapsed = source["unassignedCollapsed"];
+	        this.export = this.convertValues(source["export"], tracklist.Options);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -650,6 +652,33 @@ export namespace tape {
 	        this.leadInMs = source["leadInMs"];
 	        this.gapMs = source["gapMs"];
 	        this.tailMarginMs = source["tailMarginMs"];
+	    }
+	}
+
+}
+
+export namespace tracklist {
+	
+	export class Options {
+	    includeArtist: boolean;
+	    numbering: string;
+	    header: boolean;
+	    labels: boolean;
+	    trackDurations: boolean;
+	    trackNumbers: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Options(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.includeArtist = source["includeArtist"];
+	        this.numbering = source["numbering"];
+	        this.header = source["header"];
+	        this.labels = source["labels"];
+	        this.trackDurations = source["trackDurations"];
+	        this.trackNumbers = source["trackNumbers"];
 	    }
 	}
 
