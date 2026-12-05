@@ -55,7 +55,7 @@ Tip: play the **Test tone** in the record window and set the deck's recording le
 ### Projects
 
 * On launch choose **New project** (a name and a new or empty folder), **Open project** or a project from the recent list. In a project, **Home** returns to the start screen.
-* **File** menu: **New project** (`Cmd/Ctrl+N`), **Open project…** (`Cmd/Ctrl+O`), **Save** (`Cmd/Ctrl+S`), **Save As…** (`Cmd/Ctrl+Shift+S`, copies the project to a new folder and continues there), **Close** (`Cmd/Ctrl+W`), **Import files…** (`Cmd/Ctrl+I`), **Import folder…** (`Cmd/Ctrl+Shift+I`), **Redistribute tracks** (`Cmd/Ctrl+Shift+R`) and **Export…** (`Cmd/Ctrl+E`). The last two do nothing while a dialog is open, the project is busy or there are no cassettes.
+* **File** menu: **New project** (`Cmd/Ctrl+N`), **Open project…** (`Cmd/Ctrl+O`), **Save** (`Cmd/Ctrl+S`), **Save As…** (`Cmd/Ctrl+Shift+S`, copies the project to a new folder and continues there), **Close** (`Cmd/Ctrl+W`), **Import files…** (`Cmd/Ctrl+I`), **Import folder…** (`Cmd/Ctrl+Shift+I`), **Redistribute tracks** (`Cmd/Ctrl+Shift+R`) and **Export Text…** (`Cmd/Ctrl+E`). The last two do nothing while a dialog is open, the project is busy or there are no cassettes.
 * **Discard changes** returns to the last saved state, imported tracks included. Leaving a project or quitting with unsaved changes asks first.
 * **Undo** and **Redo** are in the bottom bar and the Edit menu (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`, `Ctrl+Y` on Windows and Linux).
 
@@ -87,9 +87,9 @@ Tip: play the **Test tone** in the record window and set the deck's recording le
 * **Player** above the first cassette: **⏮ ▶/❚❚ ⏭ ■**, the track and where it sits, the time and a seek slider. **⏮/⏭** go through the board in order (cassettes, side A then B, then Unassigned) and skip missing files; when idle, **▶** plays the last track again. When a track ends, the next one starts in the same order; playback stops after the last track of the last cassette and does not go on into Unassigned (a track played from Unassigned goes on to the next unassigned one) or back to the first track. **Listen on** picks the output for listening: the system default or a chosen device, remembered by name (a missing device falls back to the default); **↻** refreshes the list. It is separate from the deck output, so you can listen on headphones while the deck stays connected to the interface. Changing it moves a playing track to the new output without stopping it. Editing the board (locking a side, moving, renaming, changing timing or normalization) does not interrupt listening; only removing the playing track from the project (from Unassigned) stops it.
 * **Timing…** sets the lead-in silence (0–60 s, 3 s by default), the gap between tracks (0–30 s, 2 s) and the spare tape at the end of a side (0–5 min, 10 s), and switches **Balance sides A and B** (off by default; saved in the project). The defaults apply to new projects; an existing project keeps its saved timing. Applying redistributes the unlocked sides.
 
-### Export
+### Text export
 
-**Export…** in the toolbar (or `Cmd/Ctrl+E`) opens a dialog with a live preview of the cassettes as plain text, in the format of [mixtape](https://github.com/afrunt/mixtape)'s `mixtape.txt` (always in English):
+**Export text…** in the toolbar (or `Cmd/Ctrl+E`) opens a dialog with a live preview of the cassettes as plain text, in the format of [mixtape](https://github.com/afrunt/mixtape)'s `mixtape.txt` (always in English):
 
 ```
 Tape 1 — Summer
@@ -106,7 +106,6 @@ Side A
 * Durations count only the music, without the lead-in and gaps. Empty cassettes are skipped but keep their number; Unassigned tracks are not included.
 * **Copy** puts the text on the clipboard; **Save…** writes a `.txt` file (the project folder is offered first). The options are remembered for all projects.
 * **Cassette labels** shows a hint when no cassette has a name yet: name them on the board.
-* **J-card (print)** previews printable cassette inserts with the same options: per cassette, a flap with the side times, a spine with the title, the project name and optionally the tape type, and the front with both side lists. The font gets smaller for long lists. **Save & open…** writes `<project> J-card.html` and opens it in the browser; print it at 100% scale and cut along the dashed lines.
 
 ### Loudness
 
@@ -148,7 +147,7 @@ Built with Go and [Wails v2](https://wails.io) (Svelte + TypeScript UI). Targets
 ### Data
 
 * Settings and local data: `~/.digi2tape/` (`settings.json`, `recent-projects.json`; on Windows also `webview/`).
-* `settings.json` stores `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (percent), the window size and position, `outputDeviceName`, `monitorDeviceName`, `previewDeviceName`, `countdownOn`, `countdownSec`, `defaultTape`, `unassignedCollapsed`, the export options (`export`), `jcardTapeType`, the calibration tone (`toneHz`, `toneDbfs`), the output trim (`outputTrimDb`) and the folders the pickers open in.
+* `settings.json` stores `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (percent), the window size and position, `outputDeviceName`, `monitorDeviceName`, `previewDeviceName`, `countdownOn`, `countdownSec`, `defaultTape`, `unassignedCollapsed`, the export options (`export`), the calibration tone (`toneHz`, `toneDbfs`), the output trim (`outputTrimDb`) and the folders the pickers open in.
 * A project is a directory with `digi2tape.json` (schema v1) and a `tracks/` folder with one WAV file per track. The descriptor holds the name, timing, loudness settings, the tracks with their source, duration, measured loudness and optional trim (`trimStartMs`, `trimEndMs`, `fadeInMs`, `fadeOutMs`), and the cassettes with their sides, lock and recorded date.
 * Imported tracks wait in the project's hidden `.staging` folder until **Save** moves them into `tracks/`; **Discard changes** drops them. Tracks removed from the project are deleted from `tracks/` on Save.
 * Limitation: the File menu is native on macOS; on Windows and Linux it appears in the window menu bar, and the same actions are available as buttons in the project header.
@@ -183,7 +182,6 @@ Automated tests cover the tape arithmetic, the layout, the project and its undo 
 | Drag and drop between sides and Unassigned, **⋯** menu, rename, **✕** on a side (to Unassigned, set aside, not placed by **Redistribute**) and in Unassigned (removed from the project); Undo/Redo of each; folding Unassigned (**◂/▸**, drop on the strip, remembered after restart) | required | smoke test |
 | Player: play, pause, seek, ⏮/⏭; a finished track starts the next one (side A → B → next cassette), stops after the last cassette track; **Listen on** switch keeps the track playing; locking, moving and renaming keep it playing; removing the track stops it | required | smoke test |
 | Export text: preview follows the options, **Copy** pastes the same text elsewhere, **Save…** writes the `.txt`, options remembered after restart | required | smoke test |
-| J-card: preview, **Save & open…** opens the browser, printed at 100% the card fits a cassette case | required | smoke test |
 | Drag files, a folder and a playlist from Finder/Explorer onto a side and onto Unassigned; row dragging still works | required | smoke test |
 | Multi-select (click, `Cmd/Ctrl`, `Shift`), selection bar, sort, filter, **Fill** | required | smoke test |
 | Trim & fade dialog, **Find silence**, **Trim silence** on a selection; fades audible on the deck | required | smoke test |
@@ -257,7 +255,7 @@ digi2tape — «брат» [tape2digi](https://github.com/afrunt/tape2digi), я�
 ### Проєкти
 
 * Після запуску оберіть **Новий проєкт** (назва й нова або порожня тека), **Відкрити проєкт** або проєкт зі списку нещодавніх. У проєкті **Головна** повертає на стартовий екран.
-* Меню **File**: новий проєкт (`Cmd/Ctrl+N`), відкрити (`Cmd/Ctrl+O`), зберегти (`Cmd/Ctrl+S`), зберегти як (`Cmd/Ctrl+Shift+S`, копіює проєкт у нову теку й продовжує там), закрити (`Cmd/Ctrl+W`), імпорт файлів (`Cmd/Ctrl+I`), імпорт теки (`Cmd/Ctrl+Shift+I`), перерозподіл треків (`Cmd/Ctrl+Shift+R`) та експорт (`Cmd/Ctrl+E`). Останні два нічого не роблять, поки відкрито діалог, проєкт зайнятий або касет немає.
+* Меню **File**: новий проєкт (`Cmd/Ctrl+N`), відкрити (`Cmd/Ctrl+O`), зберегти (`Cmd/Ctrl+S`), зберегти як (`Cmd/Ctrl+Shift+S`, копіює проєкт у нову теку й продовжує там), закрити (`Cmd/Ctrl+W`), імпорт файлів (`Cmd/Ctrl+I`), імпорт теки (`Cmd/Ctrl+Shift+I`), перерозподіл треків (`Cmd/Ctrl+Shift+R`) та експорт тексту (`Cmd/Ctrl+E`). Останні два нічого не роблять, поки відкрито діалог, проєкт зайнятий або касет немає.
 * **Скасувати зміни** повертає до останнього збереженого стану разом з імпортованими треками. Вихід із проєкту чи з програми з незбереженими змінами спершу запитує.
 * **Скасувати** і **Повторити** — у нижній панелі та меню Edit (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`, `Ctrl+Y` у Windows і Linux).
 
@@ -289,9 +287,9 @@ digi2tape — «брат» [tape2digi](https://github.com/afrunt/tape2digi), я�
 * **Плеєр** над першою касетою: **⏮ ▶/❚❚ ⏭ ■**, трек і його місце, час і повзунок перемотування. **⏮/⏭** ідуть дошкою по порядку (касети, сторона A, потім B, далі нерозподілені) і пропускають відсутні файли; коли нічого не грає, **▶** знову вмикає останній трек. Коли трек догрів, вмикається наступний у тому самому порядку; після останнього треку останньої касети відтворення зупиняється і не переходить ні до нерозподілених (трек із нерозподілених переходить до наступного нерозподіленого), ні на перший трек. **Слухати на** вибирає вихід для прослуховування: системний типовий або обраний пристрій, запам'ятовується за назвою (відсутній пристрій замінюється типовим); **↻** оновлює список. Він не залежить від виходу на дек, тож можна слухати в навушниках, поки дек під'єднано до інтерфейсу. Зміна виходу переносить трек, що грає, на новий вихід без зупинки. Редагування дошки (закріплення сторони, переміщення, перейменування, зміна таймінгу чи нормалізації) не перериває прослуховування; зупиняє його лише видалення треку, що грає, з проєкту (з нерозподілених).
 * **Таймінг…** задає тишу на початку (0–60 с, типово 3 с), паузу між треками (0–30 с, 2 с) і запас стрічки в кінці сторони (0–5 хв, 10 с), а також вмикає **Врівноважувати сторони A і B** (типово вимкнено; зберігається в проєкті). Типові значення діють для нових проєктів; наявний проєкт зберігає свій таймінг. Застосування перерозподіляє незакріплені сторони.
 
-### Експорт
+### Експорт тексту
 
-**Експорт…** на панелі інструментів (або `Cmd/Ctrl+E`) відкриває діалог із живим попереднім переглядом касет у текстовому вигляді, у форматі `mixtape.txt` з [mixtape](https://github.com/afrunt/mixtape) (завжди англійською):
+**Експорт тексту…** на панелі інструментів (або `Cmd/Ctrl+E`) відкриває діалог із живим попереднім переглядом касет у текстовому вигляді, у форматі `mixtape.txt` з [mixtape](https://github.com/afrunt/mixtape) (завжди англійською):
 
 ```
 Tape 1 — Summer
@@ -308,7 +306,6 @@ Side A
 * Тривалість враховує лише музику, без тиші на початку й пауз. Порожні касети пропускаються, але зберігають свій номер; нерозподілені треки не включаються.
 * **Копіювати** кладе текст у буфер обміну; **Зберегти…** записує файл `.txt` (спершу пропонується тека проєкту). Налаштування запам'ятовуються для всіх проєктів.
 * **Назви касет** показує підказку, коли жодна касета ще не має назви: назвіть їх на дошці.
-* **Вкладиш (друк)** показує вкладиші для касет із тими самими налаштуваннями: для кожної касети — клапан із часом сторін, корінець із назвою, назвою проєкту й за бажанням типом касети, та лицьова частина зі списками обох сторін. Для довгих списків шрифт зменшується. **Зберегти й відкрити…** записує `<проєкт> J-card.html` і відкриває його в браузері; друкуйте в масштабі 100% і ріжте по пунктирних лініях.
 
 ### Гучність
 
@@ -350,7 +347,7 @@ Side A
 ### Дані
 
 * Налаштування й локальні дані: `~/.digi2tape/` (`settings.json`, `recent-projects.json`; у Windows також `webview/`).
-* `settings.json` зберігає `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (відсотки), розмір і положення вікна, `outputDeviceName`, `monitorDeviceName`, `previewDeviceName`, `countdownOn`, `countdownSec`, `defaultTape`, `unassignedCollapsed`, налаштування експорту (`export`), `jcardTapeType`, тон калібрування (`toneHz`, `toneDbfs`), корекцію виходу (`outputTrimDb`) та теки, у яких відкриваються діалоги вибору.
+* `settings.json` зберігає `language` (`en`/`uk`), `theme` (`dark`/`light`), `fontScale` (відсотки), розмір і положення вікна, `outputDeviceName`, `monitorDeviceName`, `previewDeviceName`, `countdownOn`, `countdownSec`, `defaultTape`, `unassignedCollapsed`, налаштування експорту (`export`), тон калібрування (`toneHz`, `toneDbfs`), корекцію виходу (`outputTrimDb`) та теки, у яких відкриваються діалоги вибору.
 * Проєкт — це тека з `digi2tape.json` (схема v1) і підтекою `tracks/` з одним WAV-файлом на трек. Дескриптор містить назву, таймінг, налаштування гучності, треки з джерелом, тривалістю, виміряною гучністю й необов'язковою обрізкою (`trimStartMs`, `trimEndMs`, `fadeInMs`, `fadeOutMs`) та касети зі сторонами, закріпленням і датою запису.
 * Імпортовані треки чекають у прихованій теці проєкту `.staging`, доки **Зберегти** не перенесе їх у `tracks/`; **Скасувати зміни** їх відкидає. Треки, прибрані з проєкту, видаляються з `tracks/` під час збереження.
 * Обмеження: меню File у macOS нативне; у Windows і Linux воно в рядку меню вікна, а ті самі дії доступні кнопками в заголовку проєкту.
@@ -385,7 +382,6 @@ make clean
 | Перетягування між сторонами й нерозподіленими, меню **⋯**, перейменування, **✕** на стороні (до нерозподілених, відкладено, **Перерозподілити** його не чіпає) і серед нерозподілених (видалення з проєкту); скасування й повтор кожної дії; згортання нерозподілених (**◂/▸**, перетягування на смугу, запам'ятовується після перезапуску) | обов'язково | швидка перевірка |
 | Плеєр: відтворення, пауза, перемотування, ⏮/⏭; після кінця треку вмикається наступний (сторона A → B → наступна касета), після останнього треку касет відтворення зупиняється; зміна **Слухати на** не зупиняє трек; закріплення, переміщення й перейменування не зупиняють трек; видалення треку зупиняє його | обов'язково | швидка перевірка |
 | Експорт тексту: перегляд змінюється з налаштуваннями, **Копіювати** вставляє той самий текст деінде, **Зберегти…** записує `.txt`, налаштування зберігаються після перезапуску | обов'язково | швидка перевірка |
-| Вкладиш: перегляд, **Зберегти й відкрити…** відкриває браузер, надрукований у 100% вкладиш пасує до коробки касети | обов'язково | швидка перевірка |
 | Перетягування файлів, теки й плейлиста з Finder/Провідника на сторону та до нерозподілених; перетягування рядків працює далі | обов'язково | швидка перевірка |
 | Виділення кількох треків (клацання, `Cmd/Ctrl`, `Shift`), панель виділення, сортування, фільтр, **Заповнити** | обов'язково | швидка перевірка |
 | Діалог обрізки, **Знайти тишу**, **Обрізати тишу** для виділення; згасання чути на деці | обов'язково | швидка перевірка |

@@ -59,8 +59,6 @@ type Settings struct {
 	UnassignedCollapsed bool `json:"unassignedCollapsed,omitempty"`
 	// Export holds the last options of the text export.
 	Export tracklist.Options `json:"export"`
-	// JCardTapeType prints the cassette type on the J-card spine.
-	JCardTapeType bool `json:"jcardTapeType"`
 	// ToneHz and ToneDBFS are the last calibration tone (400/1000/10000 Hz,
 	// -20/-10/0 dBFS).
 	ToneHz   int `json:"toneHz"`

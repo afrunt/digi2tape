@@ -42,10 +42,6 @@ type App struct {
 	proj   *project.Project
 	job    context.CancelFunc // running import or Save As, if any
 	quitOK bool
-	// saved lists the files this session wrote, the only ones OpenFile opens.
-	saved map[string]bool
-	// openFn opens a file with the OS default handler (replaced in tests).
-	openFn func(path string) error
 
 	menuMu      sync.Mutex // guards the menu item pointers
 	projectOnly []*menu.MenuItem

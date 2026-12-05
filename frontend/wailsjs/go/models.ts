@@ -54,43 +54,6 @@ export namespace convert {
 
 }
 
-export namespace jcard {
-	
-	export class Options {
-	    tracklist: tracklist.Options;
-	    tapeType: boolean;
-	
-	    static createFrom(source: any = {}) {
-	        return new Options(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.tracklist = this.convertValues(source["tracklist"], tracklist.Options);
-	        this.tapeType = source["tapeType"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-
-}
-
 export namespace main {
 	
 	export class SideView {
@@ -725,7 +688,6 @@ export namespace settings {
 	    countdownSec: number;
 	    unassignedCollapsed?: boolean;
 	    export: tracklist.Options;
-	    jcardTapeType: boolean;
 	    toneHz: number;
 	    toneDbfs: number;
 	    outputTrimDb: number;
@@ -750,7 +712,6 @@ export namespace settings {
 	        this.countdownSec = source["countdownSec"];
 	        this.unassignedCollapsed = source["unassignedCollapsed"];
 	        this.export = this.convertValues(source["export"], tracklist.Options);
-	        this.jcardTapeType = source["jcardTapeType"];
 	        this.toneHz = source["toneHz"];
 	        this.toneDbfs = source["toneDbfs"];
 	        this.outputTrimDb = source["outputTrimDb"];

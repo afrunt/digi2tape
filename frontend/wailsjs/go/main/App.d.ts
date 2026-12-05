@@ -6,7 +6,6 @@ import {tracklist} from '../models';
 import {settings} from '../models';
 import {scan} from '../models';
 import {project} from '../models';
-import {jcard} from '../models';
 import {audio} from '../models';
 
 export function AddCassette(arg1:tape.Type):Promise<main.ProjectView>;
@@ -43,15 +42,11 @@ export function GetSettings():Promise<settings.Settings>;
 
 export function ImportCandidates(arg1:Array<scan.Candidate>,arg2:project.Location):Promise<main.ImportResult>;
 
-export function JCardHTML(arg1:jcard.Options):Promise<string>;
-
 export function MarkSideRecorded(arg1:string,arg2:string,arg3:boolean):Promise<main.ProjectView>;
 
 export function MoveTrack(arg1:string,arg2:project.Location):Promise<main.ProjectView>;
 
 export function MoveTracks(arg1:Array<string>,arg2:project.Location):Promise<main.ProjectView>;
-
-export function OpenFile(arg1:string):Promise<void>;
 
 export function OpenProject(arg1:string):Promise<main.ProjectView>;
 
@@ -82,8 +77,6 @@ export function RemoveTracks(arg1:Array<string>):Promise<main.ProjectView>;
 export function ResumeSide():Promise<void>;
 
 export function SaveExportText(arg1:tracklist.Options):Promise<string>;
-
-export function SaveJCard(arg1:jcard.Options):Promise<string>;
 
 export function SaveProject():Promise<main.ProjectView>;
 

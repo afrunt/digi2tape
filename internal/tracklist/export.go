@@ -137,12 +137,6 @@ func Entries(cassettes []Cassette, o Options) [][2][]Entry {
 	return out
 }
 
-// SideSeconds sums whole seconds per track, matching the track lines.
-func SideSeconds(side []Track) int64 { return seconds(side) }
-
-// MSS formats seconds as m:ss.
-func MSS(sec int64) string { return mss(sec) }
-
 // padWidth is the number width: at least 2 digits, wide enough for the
 // largest number printed.
 func padWidth(cassettes []Cassette, numbering string) int {

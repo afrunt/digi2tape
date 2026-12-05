@@ -70,10 +70,6 @@ export function ImportCandidates(arg1, arg2) {
   return window['go']['main']['App']['ImportCandidates'](arg1, arg2);
 }
 
-export function JCardHTML(arg1) {
-  return window['go']['main']['App']['JCardHTML'](arg1);
-}
-
 export function MarkSideRecorded(arg1, arg2, arg3) {
   return window['go']['main']['App']['MarkSideRecorded'](arg1, arg2, arg3);
 }
@@ -84,10 +80,6 @@ export function MoveTrack(arg1, arg2) {
 
 export function MoveTracks(arg1, arg2) {
   return window['go']['main']['App']['MoveTracks'](arg1, arg2);
-}
-
-export function OpenFile(arg1) {
-  return window['go']['main']['App']['OpenFile'](arg1);
 }
 
 export function OpenProject(arg1) {
@@ -148,10 +140,6 @@ export function ResumeSide() {
 
 export function SaveExportText(arg1) {
   return window['go']['main']['App']['SaveExportText'](arg1);
-}
-
-export function SaveJCard(arg1) {
-  return window['go']['main']['App']['SaveJCard'](arg1);
 }
 
 export function SaveProject() {
